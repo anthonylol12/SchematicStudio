@@ -82,7 +82,9 @@ public sealed partial class MainWindowViewModel
         StatusText = $"Guardando {Path.GetFileName(path)}…";
         try
         {
-            await Task.Run(() => ProjectFile.Save(path, s, info));
+            var history = CurrentHistory(out int dropped);
+            await Task.Run(() => ProjectFile.Save(path, s, info, history));
+            if (dropped > 0) Log(LogLevel.Info, $"El historial era muy grande: se han guardado las ediciones más recientes ({dropped} operaciones antiguas no se guardan).");
             _projectPath = path;
             IsDirty = false;
             UpdateTitle();
@@ -99,6 +101,14 @@ public sealed partial class MainWindowViewModel
             return false;
         }
         finally { IsBusy = false; }
+    }
+
+    /// <summary>Historial de deshacer/rehacer del original (las correcciones sobre la conversión se guardan aparte).</summary>
+    private ProjectHistory CurrentHistory(out int dropped)
+    {
+        dropped = 0;
+        if (_editOriginal is not { } e) return ProjectHistory.Empty;
+        return new ProjectHistory(e.History, e.RedoStack).Trim(out dropped);
     }
 
     private ProjectInfo BuildProjectInfo()
@@ -149,13 +159,14 @@ public sealed partial class MainWindowViewModel
         var sw = Stopwatch.StartNew();
         Schematic model;
         ProjectInfo info;
+        ProjectHistory history;
         SchematicAnalysis analysis;
         try
         {
-            (model, info, analysis) = await Task.Run(() =>
+            (model, info, history, analysis) = await Task.Run(() =>
             {
-                var (m, i) = ProjectFile.Load(path);
-                return (m, i, SchematicAnalyzer.Analyze(m));
+                var (m, i, h) = ProjectFile.LoadWithHistory(path);
+                return (m, i, h, SchematicAnalyzer.Analyze(m));
             });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or NbtFormatException
@@ -172,6 +183,12 @@ public sealed partial class MainWindowViewModel
         if (info.ImportedOrigin is { Length: 3 } o) _importedOrigin = new Int3(o[0], o[1], o[2]);
         _importedWorldOrigin = info.ImportedWorldOrigin is { Length: 3 } w ? new Int3(w[0], w[1], w[2]) : null;
         foreach (var note in info.Notes) Log(LogLevel.Info, note);
+        if (history.OperationCount > 0 && _editOriginal is { } edit)
+        {
+            edit.Restore(history.Undo, history.Redo);
+            RefreshHistory();
+            Log(LogLevel.Info, $"Historial recuperado: {history.Undo.Count} operaciones para deshacer y {history.Redo.Count} para rehacer.");
+        }
 
         _projectPath = fromRecovery ? info.ProjectPath : path;
         SetFileInfo("Proyecto", fromRecovery ? "Recuperado (sin guardar)" : Path.GetFileName(path));
@@ -311,7 +328,7 @@ public sealed partial class MainWindowViewModel
         try
         {
             var info = BuildProjectInfo() with { ProjectPath = _projectPath };
-            ProjectFile.Save(AutosavePath(Environment.ProcessId), s, info);
+            ProjectFile.Save(AutosavePath(Environment.ProcessId), s, info, CurrentHistory(out _));
             _changedSinceAutosave = false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)

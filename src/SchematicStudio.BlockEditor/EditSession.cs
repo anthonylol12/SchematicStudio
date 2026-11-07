@@ -7,11 +7,11 @@ namespace SchematicStudio.BlockEditor;
 public readonly record struct BlockChange(Int3 Position, BlockState Old, BlockState New, BlockEntityData? OldEntity = null, BlockEntityData? NewEntity = null);
 
 /// <summary>Una operación del historial (deshacer/rehacer).</summary>
-public sealed class EditOperation(string description, IReadOnlyList<BlockChange> changes)
+public sealed class EditOperation(string description, IReadOnlyList<BlockChange> changes, DateTime? time = null)
 {
     public string Description { get; } = description;
     public IReadOnlyList<BlockChange> Changes { get; } = changes;
-    public DateTime Time { get; } = DateTime.Now;
+    public DateTime Time { get; } = time ?? DateTime.Now;
     public override string ToString() => $"{Time:HH:mm:ss}  {Description} ({Changes.Count:N0} bloques)";
 }
 
@@ -54,6 +54,20 @@ public sealed class EditSession(Func<Schematic?> target)
 
     /// <summary>Número de posiciones distintas modificadas manualmente (para las estadísticas).</summary>
     public int ModifiedPositions => _undo.SelectMany(o => o.Changes).Select(c => c.Position).Distinct().Count();
+
+    /// <summary>Operaciones que se pueden rehacer, de la siguiente a la última.</summary>
+    public IReadOnlyList<EditOperation> RedoStack => _redo.ToList();
+
+    /// <summary>
+    /// Restaura un historial guardado (p. ej. en un proyecto). Las operaciones deben corresponder al estado actual
+    /// de la construcción: <paramref name="undoOldestFirst"/> ya aplicadas y <paramref name="redoNextFirst"/> deshechas.
+    /// </summary>
+    public void Restore(IEnumerable<EditOperation> undoOldestFirst, IEnumerable<EditOperation> redoNextFirst)
+    {
+        Reset();
+        foreach (var op in undoOldestFirst) _undo.Push(op);
+        foreach (var op in redoNextFirst.Reverse()) _redo.Push(op);
+    }
 
     public void Reset()
     {

@@ -6,5 +6,6 @@
     <ProjectReference Include="..\SchematicStudio.Core\SchematicStudio.Core.csproj" />
     <ProjectReference Include="..\SchematicStudio.SchematicReader\SchematicStudio.SchematicReader.csproj" />
     <ProjectReference Include="..\SchematicStudio.SchematicWriter\SchematicStudio.SchematicWriter.csproj" />
+    <ProjectReference Include="..\SchematicStudio.BlockEditor\SchematicStudio.BlockEditor.csproj" />
   </ItemGroup>
 </Project>

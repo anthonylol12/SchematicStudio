@@ -9,7 +9,7 @@ Aplicación de escritorio para Windows para visualizar, analizar, editar y conve
 - **Fases 1, 3 y 4 completadas:** importación y visor; exportación real a `.schem` (v2 y v3), `.schematic`, `.litematic` y `.nbt` en cualquier versión; conversión entre versiones con sustitución inteligente y edición manual.
 - **Fase 2:** base de datos de versiones, colores y propiedades completada; quedan las texturas en el visor y la biblioteca visual.
 
-Queda pendiente el render con texturas y modelos completos (el visor dibuja cajas de color).
+**Versión 0.8:** visor con las **texturas y formas reales** de Minecraft, ejecutable autónomo para repartir e historial de deshacer guardado en los proyectos.
 
 ## Requisitos
 
@@ -19,6 +19,10 @@ Queda pendiente el render con texturas y modelos completos (el visor dibuja caja
 - Para convertir a versiones modernas: tener esas versiones instaladas en el launcher oficial o en CurseForge (se leen sus `.jar` en solo lectura)
 
 ## Compilar y ejecutar
+
+**Sin compilar:** descarga o genera `dist\SchematicStudio-<versión>-win-x64.zip`; dentro está `SchematicStudio.exe` (un solo archivo, incluye .NET; no hace falta instalar nada) y `Instalar.ps1` (opcional: acceso en el menú Inicio, sin permisos de administrador). Para generar el paquete: `powershell -File tools\packaging\publicar.ps1`.
+
+**Desde el código:**
 
 ```bash
 dotnet build
@@ -56,11 +60,12 @@ Opciones de arranque: `SchematicStudio.exe casa.schem|proyecto.ssproj [--to 1.12
 <br>• **Centrar origen** (centro de la base), **ajustar al suelo**, **origen en el bloque seleccionado**, **recortar el aire sobrante** (sin mover los bloques en el mundo).
 <br>• **Deshacer transformación** y **Restablecer posición** (vuelve a la construcción y posición importadas). El archivo original nunca se modifica.
 <br>• Origen y posición se conservan al exportar: Sponge v3 (`Offset` + `Metadata.WorldEdit.Origin`), Sponge v2 (`Offset` + `WEOffset`), `.schematic` (`WEOrigin` + `WEOffset`), `.litematic` (posición de la región). Las estructuras `.nbt` no guardan origen (se avisa). |
-| Proyectos `.ssproj` | **Archivo → Guardar proyecto** (Ctrl+S) / **Guardar como** (Ctrl+Mayús+S) / **Proyecto → Abrir proyecto**. Guarda la construcción tal como está (ediciones, rotaciones, origen y posición), la versión de destino, la similitud mínima, las sustituciones elegidas a mano y las ediciones sobre la conversión; al abrirlo se rehace la conversión con esas decisiones y se vuelve al mismo modo de vista. Es un ZIP con `project.json` y `model.schem` (Sponge v3 sin pérdidas). Se guarda de forma atómica con copia `.bak`, nunca encima del archivo original. Si hay cambios sin guardar, al cerrar se pregunta. El historial de deshacer no se guarda. |
+| Proyectos `.ssproj` | **Archivo → Guardar proyecto** (Ctrl+S) / **Guardar como** (Ctrl+Mayús+S) / **Proyecto → Abrir proyecto**. Guarda la construcción tal como está (ediciones, rotaciones, origen y posición), la versión de destino, la similitud mínima, las sustituciones elegidas a mano y las ediciones sobre la conversión; al abrirlo se rehace la conversión con esas decisiones y se vuelve al mismo modo de vista. Es un ZIP con `project.json` y `model.schem` (Sponge v3 sin pérdidas). Se guarda de forma atómica con copia `.bak`, nunca encima del archivo original. Si hay cambios sin guardar, al cerrar se pregunta. También guarda el **historial de deshacer/rehacer** del editor (con el contenido de cofres y carteles de cada cambio; hasta 2 millones de cambios, se descartan los más antiguos si hay más). No se guardan las transformaciones para deshacer (rotar, recortar…) ni el historial de la vista «Convertido» (sus correcciones sí). |
 | Recuperación | Cada 2 minutos, si hay cambios, se guarda una copia en `%APPDATA%\SchematicStudio\recovery`. Si la aplicación se cierra de forma inesperada (o se cuelga y se mata), al volver a abrirla se ofrece **Recuperar / Descartar / Más tarde**; también en **Proyecto → Recuperar trabajo no guardado**. Al cerrar normalmente la copia se borra. Varias ventanas abiertas a la vez no se pisan. |
 | Validación | **Herramientas → Validar archivo…** (y `cli validate`): comprueba sin modificarlo que el archivo se lee, que sus bloques existen en la versión que declara y que sus propiedades son válidas (catálogo oficial), y que las entidades de bloque y entidades están dentro y sobre un bloque. |
 | Biblioteca de bloques | Todos los bloques de la versión elegida, con color real, categoría (Construcción, Decoración, Naturaleza, Madera, Piedra, Minerales, Cristales, Iluminación, Redstone, Transporte, Utilidad, Otros), versión de introducción y buscador. El bloque elegido es el pincel; también se puede tomar del modelo (cuentagotas). |
 | Comparación | Visor en modo Original / Convertido / Comparación (colores por estado con leyenda). Al hacer clic en una fila se localizan sus bloques en el modelo. |
+| Texturas y formas | Botón **Texturas** (y Vista → Texturas del juego). Se leen del `.jar` más reciente instalado, en solo lectura y solo en memoria (no se copia ningún recurso del juego): estados de bloque (variantes y multipart con condiciones), cadena de modelos, elementos con sus caras, coordenadas y giros de textura, rotaciones de elemento y de bloque. Se dibujan escaleras, vallas, muros, paneles, puertas, trampillas, plantas en cruz, raíles, redstone, etc. con su forma real; texturas recortadas (hojas, cristal) y translúcidas (agua, hielo, cristal tintado) en una segunda pasada; tinte de bioma para hierba y hojas. El mallado voraz se mantiene: las caras iguales se unen y la textura se repite bloque a bloque. En el modo comparación se usan colores por estado. |
 | Visor 3D | OpenGL (escritorio 3.3 o ES 3.0). Chunks dispersos y mallas por secciones de 32³ con eliminación de caras ocultas y **mallado voraz** (las caras contiguas del mismo color se unen en un rectángulo: −36 % de caras y −13 % de memoria en una construcción de 7,5 millones de posiciones muy detallada; −89 % en un cubo macizo), generadas en paralelo y subidas a la GPU de forma progresiva. Órbita, desplazamiento, zoom, vistas, cuadrícula, ejes, contorno y dimensiones. Selección de bloque por rayo. |
 | Interfaz | Ventana nativa de Windows (minimizar, maximizar, cerrar). Tema oscuro, paneles redimensionables y contraíbles, explorador, recientes, materiales, propiedades del bloque (textura, versión de introducción, resultado de la conversión), estadísticas, registro, advertencias y errores, arrastrar y soltar. |
 
@@ -103,7 +108,7 @@ Se hicieron con servidores de Minecraft locales y sin ventana (26.3, 1.21.11 y 1
 - **`.nbt` grandes:** el bloque de estructuras solo carga hasta 48×48×48 desde su interfaz (se avisa); para tamaños mayores, usa `/place template`.
 - **Versiones 1.13–1.18:** solo están disponibles si se instalan en el launcher; lo mismo con cualquier versión moderna que no esté instalada.
 - **Catálogo oficial de bloques:** para validar propiedades se genera la primera vez que se usa una versión como destino (unos segundos) y requiere el Java que instala el launcher. Si no está disponible, se avisa y se usan datos aproximados.
-- **Visor:** modo de color; las escaleras, puertas y otros modelos complejos se dibujan como cajas aproximadas. El render con texturas completas está pendiente.
+- **Visor:** los bloques que el juego dibuja como entidad (cofres, carteles, camas, estandartes, cabezas, cajas de shulker) siguen como cajas de color. El tinte de hierba y hojas es el del bioma llanuras. Las caras translúcidas (agua, cristal tintado) no se ordenan por distancia, así que alguna superposición puede verse en un orden distinto al del juego.
 - **Tintes:** las hojas de roble pálido y algunos bloques con tinte fijo usan el color de su textura sin tintar (no se inventa el tinte).
 - **Traducción legacy** (`.schematic`): raíles, cables de redstone y vallas conectadas se cargan con valores por defecto (se avisa).
 - Importar `.litematic` reales no se ha probado (no había ninguno en el equipo); `.nbt` sí, con las estructuras oficiales del juego.
@@ -128,7 +133,7 @@ dotnet run --project tools/SchematicStudio.Cli -c Release -- verifyworld <carpet
 | Fase | Contenido | Estado |
 |---|---|---|
 | 1 | Interfaz, importación, visor 3D | ✅ |
-| 2 | Base de datos de bloques, colores, versiones y biblioteca | ✅ · ⏳ texturas y modelos completos en el visor |
+| 2 | Base de datos de bloques, colores, versiones y biblioteca | ✅ (texturas y modelos en el visor desde 0.8) |
 | 3 | Conversión bidireccional de formatos (SchematicWriter, FormatConverter) | ✅ |
 | 4 | Conversión de versiones y sustitución inteligente | ✅ |
 | 5 | Editor 3D, selección múltiple/región, deshacer/rehacer, paleta | ✅ |

@@ -29,15 +29,16 @@ src/
   SchematicStudio.BlockEditor     Selección, operaciones y deshacer/rehacer
   SchematicStudio.MaterialLibrary Biblioteca de bloques por categorías
   SchematicStudio.TransformEngine Rotar, reflejar, recortar, origen
-  SchematicStudio.ProjectManager  Proyectos .ssproj
+  SchematicStudio.ProjectManager  Proyectos .ssproj (modelo, decisiones de conversión e historial)
+  SchematicStudio.BlockModels     Modelos y texturas de bloque del .jar instalado (visor)
   SchematicStudio.UI              Aplicación Avalonia (MVVM)
 tools/
   SchematicStudio.Cli             Herramienta de línea de comandos (pruebas y diagnóstico)
 tests/
-  SchematicStudio.Tests           174 pruebas
+  SchematicStudio.Tests           180 pruebas
 ```
 
-Pendiente: render con texturas y modelos completos.
+Pendiente: modelos de los bloques que el juego dibuja como entidad (cofres, carteles, camas, estandartes, cabezas).
 
 ## Modelo interno (`Core/Model`)
 
@@ -171,6 +172,14 @@ Detalles de cada formato:
 - **`SchematicValidator`:** importa en solo lectura y comprueba nombres frente a la versión (`BlockDatabase.ForDataVersion`), propiedades con `BlockSchema.Sanitize` si el catálogo está generado, entidades de bloque fuera de límites, repetidas o sobre aire, entidades fuera y límites de formato.
 - **Exportación:** las entidades de bloque cuyo bloque se escribe como aire o vacío se omiten (sobre una copia; la construcción mostrada no cambia) y se avisa.
 - **Mallado voraz (`SectionMeshBuilder`):** las caras visibles de bloques completos se anotan en máscaras por orientación y plano (32×32 por capa, reutilizadas por hilo) con la clave = color ya sombreado; después se unen en rectángulos (ancho y luego alto). Los bloques de forma incompleta (losas, vallas…) se siguen emitiendo uno a uno. Al dibujarse sin texturas, el resultado es idéntico; las pruebas comprueban que el área total y por color coincide con la del mallado simple.
+
+## Texturas y modelos (`BlockModels`)
+
+- **`BlockModelLibrary.Load(jar)`** lee del `.jar` (solo lectura, solo en memoria) los `blockstates`, `models` y las texturas `textures/block/*.png`. Las texturas se reducen a 16×16 (primer fotograma de las animadas) y se colocan en un atlas RGBA de 1024×1024 (hasta 4096 teselas); cada tesela se clasifica como opaca, recortada (píxeles con alfa 0) o translúcida.
+- **`Get(BlockState)`** (con caché): elige la variante cuyas propiedades coinciden (o todas las partes multipart cuyas condiciones `when`/`OR`/`AND`/`a|b` se cumplen), resuelve la cadena `parent` (texturas del hijo con prioridad, elementos del primero que los define; también el formato 26.x `{"sprite": …}`), y genera cada cara con el orden de vértices y las coordenadas de textura por defecto de Minecraft, el giro de la cara, la rotación del elemento (con `rescale`) y la del blockstate (primero X y luego Y, alrededor del centro). `cullface` se gira igual.
+- **`BakedModel`:** caras (`BakedQuad`) con tesela, tinte, sombreado, cara que la oculta y si se puede unir; `Occludes` cuando sus 6 lados tienen una cara opaca completa (la hierba también, aunque tenga capa lateral); `CullsSameBlock` para cubos completos y hojas (no se dibujan las caras entre dos iguales). Agua y lava se generan aparte (cubo de 14/16 con la textura `*_still`). Los bloques sin elementos (dibujados como entidad) devuelven null y el mallador usa su caja de color.
+- **Mallador:** vértice de 28 bytes (posición, color = tinte × sombreado, u, v, tesela). Las caras completas de cubos sin girar entran en el mallado voraz con clave (tesela, color, translúcida); al unirlas, las coordenadas de textura salen de la posición con la misma orientación que en Minecraft, y el shader repite la tesela con `fract`. Las caras translúcidas se guardan al final de los índices (`TranslucentStart`).
+- **Dibujo:** primera pasada opaca/recortada (`discard` con alfa < 0,1) y segunda translúcida con mezcla y sin escribir profundidad. El atlas se sube una vez (filtro «nearest»).
 
 ## Compatibilidad con el juego (comprobada en servidores reales)
 

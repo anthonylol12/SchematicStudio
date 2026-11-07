@@ -62,10 +62,11 @@ public static class ProjectFile
     public const string Extension = ".ssproj";
     private const string InfoEntry = "project.json";
     private const string ModelEntry = "model.schem";
+    private const string HistoryEntry = "history.nbt";
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
-    public static void Save(string path, Schematic model, ProjectInfo info)
+    public static void Save(string path, Schematic model, ProjectInfo info, ProjectHistory? history = null)
     {
         var full = Path.GetFullPath(path);
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
@@ -90,6 +91,13 @@ public static class ProjectFile
                     Author = model.Author,
                 }, 3);
                 NbtSerializer.Write(ms, doc);
+                ms.Dispose();
+                if (history is { OperationCount: > 0 })
+                {
+                    var historyEntry = zip.CreateEntry(HistoryEntry, CompressionLevel.NoCompression);
+                    using var hs = historyEntry.Open();
+                    NbtSerializer.Write(hs, new NbtDocument("History", history.ToNbt()));
+                }
             }
             if (File.Exists(full)) File.Copy(full, full + ".bak", overwrite: true);
             File.Move(tmp, full, overwrite: true);
@@ -100,7 +108,10 @@ public static class ProjectFile
         }
     }
 
-    public static (Schematic Model, ProjectInfo Info) Load(string path)
+    public static (Schematic Model, ProjectInfo Info) Load(string path) { var (m, i, _) = LoadWithHistory(path); return (m, i); }
+
+    /// <summary>Abre el proyecto con su historial de deshacer/rehacer (vacío en proyectos sin historial).</summary>
+    public static (Schematic Model, ProjectInfo Info, ProjectHistory History) LoadWithHistory(string path)
     {
         using var zip = ZipFile.OpenRead(path);
         var infoEntry = zip.GetEntry(InfoEntry) ?? throw new InvalidDataException("El proyecto no contiene project.json.");
@@ -124,6 +135,15 @@ public static class ProjectFile
         model.SourcePath = info.SourcePath;
         model.Name = info.Name;
         model.Author = info.Author;
-        return (model, info);
+
+        var history = ProjectHistory.Empty;
+        if (zip.GetEntry(HistoryEntry) is { } h)
+        {
+            using var hms = new MemoryStream();
+            using (var s = h.Open()) s.CopyTo(hms);
+            hms.Position = 0;
+            history = ProjectHistory.FromNbt(NbtSerializer.Read(hms).Root);
+        }
+        return (model, info, history);
     }
 }

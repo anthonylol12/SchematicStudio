@@ -101,6 +101,35 @@ public class ProjectTests
     }
 
     [Fact]
+    public void Project_KeepsUndoRedoHistory_WithBlockEntities()
+    {
+        var s = Sample(3465);
+        var edit = new BlockEditor.EditSession(() => s);
+        edit.Apply("Piedra", [(new Int3(0, 1, 0), BlockState.Parse("stone"))]);
+        edit.Delete([new Int3(2, 0, 2)]);                       // borra el cofre (con su contenido)
+        edit.Apply("Oro", [(new Int3(1, 0, 0), BlockState.Parse("gold_block"))]);
+        edit.Undo();                                            // «Oro» queda para rehacer
+        var path = TempPath();
+        ProjectFile.Save(path, s, new ProjectInfo { DataVersion = 3465 }, new ProjectHistory(edit.History, edit.RedoStack));
+
+        var (m, _, history) = ProjectFile.LoadWithHistory(path);
+        Assert.Equal(["Piedra", "Borrar"], history.Undo.Select(o => o.Description));
+        Assert.Equal("Oro", Assert.Single(history.Redo).Description);
+        var restored = new BlockEditor.EditSession(() => m);
+        restored.Restore(history.Undo, history.Redo);
+
+        Assert.Empty(m.BlockEntities);
+        restored.Undo();                                        // deshace «Borrar»: vuelve el cofre con su nombre
+        Assert.Equal("minecraft:chest", m.GetBlock(2, 0, 2).Name);
+        Assert.True(Assert.Single(m.BlockEntities).Data.Contains("CustomName"));
+        restored.Undo();
+        Assert.True(m.GetBlock(0, 1, 0).IsAir);
+        restored.Redo(); restored.Redo(); restored.Redo();      // y se puede rehacer hasta «Oro»
+        Assert.Equal("minecraft:gold_block", m.GetBlock(1, 0, 0).Name);
+        Assert.False(restored.CanRedo);
+    }
+
+    [Fact]
     public void Load_RejectsNonProjects()
     {
         var path = TempPath();
