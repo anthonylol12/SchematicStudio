@@ -70,6 +70,8 @@ public partial class MainWindow : Window, IDialogService
         SetGrid(s.ShowGrid);
         SetAxes(s.ShowAxes);
         SetBounds(s.ShowBounds);
+        SetTextures(s.ShowTextures);
+        _vm.ModelsLoaded += () => Viewport.Refresh();
     }
 
     private bool _closeConfirmed;
@@ -175,6 +177,15 @@ public partial class MainWindow : Window, IDialogService
         Viewport.ShowAxes = on;
         MenuAxes.IsChecked = on; ToggleAxes.IsChecked = on;
         if (_vm is not null) _vm.Settings.ShowAxes = on;
+    }
+
+    private void OnToggleTextures(object? sender, RoutedEventArgs e) => SetTextures(!Viewport.UseTextures);
+
+    private void SetTextures(bool on)
+    {
+        Viewport.UseTextures = on;
+        MenuTextures.IsChecked = on; ToggleTextures.IsChecked = on;
+        if (_vm is not null) _vm.Settings.ShowTextures = on;
     }
 
     private void SetBounds(bool on)

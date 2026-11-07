@@ -39,6 +39,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SchematicStudio.TransformEn
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SchematicStudio.ProjectManager", "src\SchematicStudio.ProjectManager\SchematicStudio.ProjectManager.csproj", "{2CCE4F95-5096-44B1-A2E3-521DD2C1C47C}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SchematicStudio.BlockModels", "src\SchematicStudio.BlockModels\SchematicStudio.BlockModels.csproj", "{D9C76FA3-DD5B-4054-8838-D8A0BAA7C53E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -108,6 +110,10 @@ Global
 		{2CCE4F95-5096-44B1-A2E3-521DD2C1C47C}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{2CCE4F95-5096-44B1-A2E3-521DD2C1C47C}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{2CCE4F95-5096-44B1-A2E3-521DD2C1C47C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D9C76FA3-DD5B-4054-8838-D8A0BAA7C53E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D9C76FA3-DD5B-4054-8838-D8A0BAA7C53E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D9C76FA3-DD5B-4054-8838-D8A0BAA7C53E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D9C76FA3-DD5B-4054-8838-D8A0BAA7C53E}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{86754AD1-6EF0-45EE-A4EA-CAA24028E47A} = {E56914BE-BD82-4B1E-ADC5-4CDDC03674C9}
@@ -125,5 +131,6 @@ Global
 		{B7984A94-B523-45A2-85EC-23A0E3EEB0C3} = {E56914BE-BD82-4B1E-ADC5-4CDDC03674C9}
 		{2D65A173-D7B8-4732-A8C3-CF239DA9ADAB} = {E56914BE-BD82-4B1E-ADC5-4CDDC03674C9}
 		{2CCE4F95-5096-44B1-A2E3-521DD2C1C47C} = {E56914BE-BD82-4B1E-ADC5-4CDDC03674C9}
+		{D9C76FA3-DD5B-4054-8838-D8A0BAA7C53E} = {E56914BE-BD82-4B1E-ADC5-4CDDC03674C9}
 	EndGlobalSection
 EndGlobal

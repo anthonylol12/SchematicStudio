@@ -9,6 +9,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\SchematicStudio.Core\SchematicStudio.Core.csproj" />
+    <ProjectReference Include="..\SchematicStudio.BlockModels\SchematicStudio.BlockModels.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="SchematicStudio.Tests" />

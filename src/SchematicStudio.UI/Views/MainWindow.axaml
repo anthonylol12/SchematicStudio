@@ -84,7 +84,8 @@
         <MenuItem Header="Centrar modelo" Click="OnFrame" InputGesture="F" />
         <MenuItem Header="Restablecer cámara" Click="OnResetCamera" />
         <Separator />
-        <MenuItem x:Name="MenuGrid" Header="Cuadrícula" ToggleType="CheckBox" Click="OnToggleGrid" />
+        <MenuItem x:Name="MenuTextures" Header="Texturas del juego" ToggleType="CheckBox" Click="OnToggleTextures" />
+          <MenuItem x:Name="MenuGrid" Header="Cuadrícula" ToggleType="CheckBox" Click="OnToggleGrid" />
         <MenuItem x:Name="MenuAxes" Header="Ejes X / Y / Z" ToggleType="CheckBox" Click="OnToggleAxes" />
         <MenuItem x:Name="MenuBounds" Header="Contorno y dimensiones" ToggleType="CheckBox" Click="OnToggleBounds" />
         <Separator />
@@ -124,7 +125,8 @@
         <Button Classes="tool" Content="Centrar" Click="OnFrame" ToolTip.Tip="Centrar modelo (F)" />
         <Button Classes="tool" Content="Restablecer" Click="OnResetCamera" ToolTip.Tip="Restablecer cámara" />
         <Rectangle Width="1" Margin="6,2" Fill="{StaticResource PanelBorder}" />
-        <ToggleButton x:Name="ToggleGrid" Classes="tool" Content="Cuadrícula" Click="OnToggleGrid" />
+        <ToggleButton x:Name="ToggleTextures" Classes="tool" Content="Texturas" Click="OnToggleTextures" ToolTip.Tip="Dibujar con las texturas y formas reales de Minecraft (leídas de tu instalación) o con cajas de color" />
+          <ToggleButton x:Name="ToggleGrid" Classes="tool" Content="Cuadrícula" Click="OnToggleGrid" />
         <ToggleButton x:Name="ToggleAxes" Classes="tool" Content="Ejes" Click="OnToggleAxes" />
         <ToggleButton x:Name="ToggleBounds" Classes="tool" Content="Contorno" Click="OnToggleBounds" />
         <Rectangle Width="1" Margin="6,2" Fill="{StaticResource PanelBorder}" />

@@ -1,0 +1,141 @@
+using System.IO.Compression;
+using System.Numerics;
+using SchematicStudio.BlockModels;
+using SchematicStudio.Core.Model;
+using SchematicStudio.Renderer3D.Meshing;
+using SkiaSharp;
+
+namespace SchematicStudio.Tests;
+
+/// <summary>Modelos y texturas con un .jar sintético (misma estructura que el oficial), para no depender del juego instalado.</summary>
+public class BlockModelTests
+{
+    private static byte[] Png(SKColor color, bool holes = false)
+    {
+        using var bmp = new SKBitmap(16, 16);
+        for (int y = 0; y < 16; y++)
+        for (int x = 0; x < 16; x++)
+            bmp.SetPixel(x, y, holes && (x + y) % 2 == 0 ? SKColors.Transparent : color);
+        using var data = bmp.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+
+    private const string Cube = """
+        {"elements":[{"from":[0,0,0],"to":[16,16,16],"faces":{
+          "down":{"texture":"#down","cullface":"down"},"up":{"texture":"#up","cullface":"up"},
+          "north":{"texture":"#north","cullface":"north"},"south":{"texture":"#south","cullface":"south"},
+          "west":{"texture":"#west","cullface":"west"},"east":{"texture":"#east","cullface":"east"}}}]}
+        """;
+
+    private static BlockModelLibrary Library()
+    {
+        var ms = new MemoryStream();
+        using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            void Text(string path, string json) { using var w = new StreamWriter(zip.CreateEntry(path).Open()); w.Write(json); }
+            void Bin(string path, byte[] data) { using var s = zip.CreateEntry(path).Open(); s.Write(data); }
+            const string bs = "assets/minecraft/blockstates/", m = "assets/minecraft/models/", t = "assets/minecraft/textures/";
+            Bin(t + "block/stone.png", Png(SKColors.Gray));
+            Bin(t + "block/furnace_front.png", Png(SKColors.Black));
+            Bin(t + "block/glass.png", Png(SKColors.White, holes: true));
+            Bin(t + "block/water_still.png", Png(new SKColor(200, 200, 200, 180)));
+            Text(m + "block/cube.json", Cube);
+            Text(m + "block/cube_all.json", """{"parent":"block/cube","textures":{"down":"#all","up":"#all","north":"#all","south":"#all","west":"#all","east":"#all"}}""");
+            Text(m + "block/stone.json", """{"parent":"minecraft:block/cube_all","textures":{"all":"minecraft:block/stone"}}""");
+            Text(m + "block/glass.json", """{"parent":"block/cube_all","textures":{"all":"block/glass"}}""");
+            Text(m + "block/furnace.json", """{"parent":"block/cube","textures":{"down":"block/stone","up":"block/stone","north":"block/furnace_front","south":"block/stone","west":"block/stone","east":"block/stone"}}""");
+            Text(m + "block/post.json", """{"textures":{"t":"block/stone"},"elements":[{"from":[6,0,6],"to":[10,16,10],"faces":{"up":{"texture":"#t","cullface":"up"},"north":{"texture":"#t"}}}]}""");
+            Text(m + "block/side.json", """{"textures":{"t":"block/stone"},"elements":[{"from":[7,12,0],"to":[9,15,6],"faces":{"north":{"texture":"#t","cullface":"north"}}}]}""");
+            Text(bs + "stone.json", """{"variants":{"":{"model":"minecraft:block/stone"}}}""");
+            Text(bs + "glass.json", """{"variants":{"":{"model":"block/glass"}}}""");
+            Text(bs + "furnace.json", """{"variants":{"facing=north,lit=false":{"model":"block/furnace"},"facing=east,lit=false":{"model":"block/furnace","y":90}}}""");
+            Text(bs + "oak_fence.json", """{"multipart":[{"apply":{"model":"block/post"}},{"when":{"north":"true"},"apply":{"model":"block/side"}},{"when":{"OR":[{"east":"true"},{"west":"true"}]},"apply":{"model":"block/side","y":90}}]}""");
+        }
+        ms.Position = 0;
+        using var read = new ZipArchive(ms, ZipArchiveMode.Read);
+        return BlockModelLibrary.Load(read, "prueba.jar");
+    }
+
+    private static BlockState B(string s) => BlockState.Parse(s);
+
+    [Fact]
+    public void FullCube_ResolvesParentsTexturesAndOccludes()
+    {
+        var lib = Library();
+        Assert.Equal(4, lib.TileCount);
+        var stone = lib.Get(B("stone"))!;
+        Assert.Equal(6, stone.Quads.Count);
+        Assert.True(stone.Occludes);
+        Assert.All(stone.Quads, q => Assert.True(q.Mergeable));
+        Assert.All(stone.Quads, q => Assert.Equal(lib.TileOf("block/stone"), q.Tile));
+        // La cara de arriba está en y = 1 y su textura ocupa la tesela entera.
+        var up = stone.Quads.Single(q => q.Normal == Face.Up);
+        Assert.All(up.Positions, p => Assert.Equal(1f, p.Y));
+        Assert.Equal(new Vector2(0, 0), up.Uvs[0]);
+        Assert.Equal(new Vector2(1, 1), up.Uvs[2]);
+    }
+
+    [Fact]
+    public void VariantRotation_TurnsTheFrontFace()
+    {
+        var lib = Library();
+        int front = lib.TileOf("block/furnace_front");
+        var north = lib.Get(B("furnace[facing=north,lit=false]"))!;
+        var east = lib.Get(B("furnace[facing=east,lit=false]"))!;
+        Assert.Equal(Face.North, north.Quads.Single(q => q.Tile == front).Normal);
+        var eastFront = east.Quads.Single(q => q.Tile == front);
+        Assert.Equal(Face.East, eastFront.Normal);
+        Assert.Equal(Face.East, eastFront.CullFace);
+        Assert.All(eastFront.Positions, p => Assert.Equal(1f, p.X, 4));
+        Assert.False(eastFront.Mergeable); // girado: no se une con sus vecinos
+        Assert.True(east.Occludes);
+    }
+
+    [Fact]
+    public void Multipart_AppliesPartsByCondition()
+    {
+        var lib = Library();
+        Assert.Equal(2, lib.Get(B("oak_fence[east=false,north=false,south=false,west=false,waterlogged=false]"))!.Quads.Count);
+        Assert.Equal(3, lib.Get(B("oak_fence[east=false,north=true,south=false,west=false,waterlogged=false]"))!.Quads.Count);
+        var withEast = lib.Get(B("oak_fence[east=true,north=false,south=false,west=false,waterlogged=false]"))!;
+        Assert.Equal(3, withEast.Quads.Count);
+        Assert.Contains(withEast.Quads, q => q.CullFace == Face.East); // la parte girada 90° mira al este
+        Assert.False(withEast.Occludes);
+    }
+
+    [Fact]
+    public void Transparency_AndFluids()
+    {
+        var lib = Library();
+        var glass = lib.Get(B("glass"))!;
+        Assert.All(glass.Quads, q => Assert.Equal(TextureKind.Cutout, q.Kind));
+        Assert.False(glass.Occludes);
+        Assert.True(glass.CullsSameBlock);
+        var water = lib.Get(B("water[level=0]"))!;
+        Assert.All(water.Quads, q => Assert.Equal(TextureKind.Translucent, q.Kind));
+        Assert.All(water.Quads, q => Assert.Equal(0x3F76E4u, q.Tint));
+        Assert.Null(lib.Get(B("chest[facing=north,type=single,waterlogged=false]"))); // sin modelo: caja de color
+        Assert.Null(lib.Get(B("air")));
+    }
+
+    [Fact]
+    public void Mesher_UsesModels_CullsHiddenFaces_AndMergesTextures()
+    {
+        var lib = Library();
+        var s = new Schematic(4, 2, 1);
+        for (int x = 0; x < 3; x++) s.SetBlock(x, 0, 0, B("stone"));
+        s.SetBlock(3, 0, 0, B("glass"));
+        s.SetBlock(0, 1, 0, B("water[level=0]"));
+        var palette = SectionMeshBuilder.ResolvePalette(s);
+        var models = SectionMeshBuilder.ResolveModels(s, lib);
+        var mesh = SectionMeshBuilder.Build(s, palette, Int3.Zero, greedy: true, models: models);
+        Assert.All(mesh.Vertices, v => Assert.True(v.Tile >= 0));
+        // Piedra: 3 bloques en fila → caras de arriba/abajo/norte/sur unidas (4) + oeste (1); el este lo tapa… el cristal no oculta.
+        // El agua (translúcida) va al final.
+        Assert.True(mesh.TranslucentStart < mesh.Indices.Length);
+        var plain = SectionMeshBuilder.Build(s, palette, Int3.Zero, greedy: false, models: models);
+        Assert.True(mesh.FaceCount < plain.FaceCount);
+        // La cara de arriba de la piedra bajo el agua sigue dibujándose (el agua no oculta).
+        Assert.Contains(plain.Vertices.Where((v, i) => i < plain.TranslucentStart), v => v.Y == 1f && v.X <= 1f);
+    }
+}

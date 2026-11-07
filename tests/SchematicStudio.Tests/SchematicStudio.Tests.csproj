@@ -21,5 +21,6 @@
     <ProjectReference Include="..\..\src\SchematicStudio.MaterialLibrary\SchematicStudio.MaterialLibrary.csproj" />
     <ProjectReference Include="..\..\src\SchematicStudio.TransformEngine\SchematicStudio.TransformEngine.csproj" />
     <ProjectReference Include="..\..\src\SchematicStudio.ProjectManager\SchematicStudio.ProjectManager.csproj" />
+    <ProjectReference Include="..\..\src\SchematicStudio.BlockModels\SchematicStudio.BlockModels.csproj" />
   </ItemGroup>
 </Project>

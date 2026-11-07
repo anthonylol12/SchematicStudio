@@ -10,6 +10,7 @@ public sealed class AppSettings
     public bool ShowGrid { get; set; } = true;
     public bool ShowAxes { get; set; } = true;
     public bool ShowBounds { get; set; } = true;
+    public bool ShowTextures { get; set; } = true;
     public double LeftPanelWidth { get; set; } = 340;
     public double RightPanelWidth { get; set; } = 310;
     public double BottomPanelHeight { get; set; } = 200;

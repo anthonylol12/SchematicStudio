@@ -112,6 +112,7 @@ public sealed partial class MainWindowViewModel
             if (modern == 0)
                 Log(LogLevel.Warning, "No se encontró ninguna versión moderna de Minecraft instalada. Instala versiones desde el launcher para poder convertir a ellas.");
             DisplayChanged?.Invoke(); // los colores del visor pasan a ser los medidos
+            _ = LoadBlockModelsAsync(db);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
@@ -121,6 +122,29 @@ public sealed partial class MainWindowViewModel
         finally
         {
             _databaseReady.TrySetResult();
+        }
+    }
+
+    /// <summary>Se dispara cuando están listos los modelos y texturas del juego para el visor.</summary>
+    public event Action? ModelsLoaded;
+
+    /// <summary>Carga en segundo plano los modelos y texturas del .jar más reciente (solo lectura, solo en memoria).</summary>
+    private async Task LoadBlockModelsAsync(BlockDatabase db)
+    {
+        var jars = BlockDatabaseBuilder.FindClientJars();
+        var jar = jars.FirstOrDefault(j => Path.GetFileNameWithoutExtension(j) == db.VisualsSource) ?? jars.FirstOrDefault();
+        if (jar is null) { Log(LogLevel.Info, "No hay ninguna versión de Minecraft instalada: el visor usará colores en lugar de texturas."); return; }
+        try
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var library = await Task.Run(() => BlockModels.BlockModelLibrary.Load(jar));
+            Renderer3D.BlockModelProvider.Library = library;
+            Log(LogLevel.Info, $"Texturas y modelos del juego cargados de {library.Source}: {library.BlockStateCount:N0} bloques, {library.ModelCount:N0} modelos, {library.TileCount:N0} texturas ({sw.ElapsedMilliseconds:N0} ms).");
+            ModelsLoaded?.Invoke();
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            Log(LogLevel.Warning, $"No se pudieron leer las texturas de {Path.GetFileName(jar)}: {ex.Message}. El visor usará colores.");
         }
     }
 

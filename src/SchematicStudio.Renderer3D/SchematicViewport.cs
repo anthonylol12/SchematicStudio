@@ -26,6 +26,7 @@ public sealed class SchematicViewport : Panel
     private readonly TextBlock _overlayAxes;
     private Schematic? _schematic;
     private BlockAppearance[] _appearance = [];
+    private BlockModels.BakedModel?[]? _models;
     private HashSet<int> _hidden = new();
     private CancellationTokenSource? _meshCts;
 
@@ -111,6 +112,20 @@ public sealed class SchematicViewport : Panel
         set { _surface.ShowAxes = value; _overlayAxes.IsVisible = value; Redraw(); }
     }
 
+    /// <summary>
+    /// Dibujar los bloques con sus texturas y formas del juego (si hay modelos cargados, ver <see cref="BlockModelProvider"/>).
+    /// Desactivado o en el modo comparación, se usan cajas de color.
+    /// </summary>
+    public bool UseTextures
+    {
+        get => _useTextures;
+        set { if (_useTextures == value) return; _useTextures = value; RebuildMeshes(); }
+    }
+    private bool _useTextures = true;
+
+    /// <summary>Indica si la malla actual se ha generado con texturas.</summary>
+    public bool IsTextured => _models is not null;
+
     public bool ShowBounds
     {
         get => _surface.ShowBounds;
@@ -176,8 +191,12 @@ public sealed class SchematicViewport : Panel
         if (s is null || positions.Count == 0) return;
         if (positions.Count > 200_000) { RebuildMeshes(); return; } // ediciones enormes: regeneración completa
         if (s.Palette.Count != _appearance.Length)
+        {
             _appearance = SectionMeshBuilder.ResolvePalette(s, _hidden, _colorOverride);
+            if (_models is not null && BlockModelProvider.Library is { } lib) _models = SectionMeshBuilder.ResolveModels(s, lib);
+        }
         var appearance = _appearance;
+        var models = _models;
         int size = SectionMeshBuilder.SectionSize;
         var sections = new HashSet<Int3>();
         foreach (var p in positions)
@@ -200,7 +219,7 @@ public sealed class SchematicViewport : Panel
             try
             {
                 foreach (var section in sections)
-                    _surface.EnqueueMesh(generation, SectionMeshBuilder.Build(s, appearance, section, hidden)); // incluidas las vacías
+                    _surface.EnqueueMesh(generation, SectionMeshBuilder.Build(s, appearance, section, hidden, models: models)); // incluidas las vacías
             }
             finally { _meshBuildRunning = false; }
         });
@@ -270,6 +289,10 @@ public sealed class SchematicViewport : Panel
 
         _appearance = SectionMeshBuilder.ResolvePalette(schematic, _hidden, _colorOverride);
         var appearance = _appearance;
+        var library = _useTextures && _colorOverride is null ? BlockModelProvider.Library : null;
+        _models = library is null ? null : SectionMeshBuilder.ResolveModels(schematic, library);
+        _surface.AtlasPixels = library?.AtlasPixels;
+        var models = _models;
         var hiddenPositions = _hiddenPositions;
         var cts = new CancellationTokenSource();
         _meshCts = cts;
@@ -292,7 +315,7 @@ public sealed class SchematicViewport : Panel
                 var options = new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1) };
                 Parallel.ForEach(sections, options, section =>
                 {
-                    var mesh = SectionMeshBuilder.Build(schematic, appearance, section, hiddenPositions);
+                    var mesh = SectionMeshBuilder.Build(schematic, appearance, section, hiddenPositions, models: models);
                     Interlocked.Add(ref faces, mesh.FaceCount);
                     if (!mesh.IsEmpty) _surface.EnqueueMesh(generation, mesh);
                 });

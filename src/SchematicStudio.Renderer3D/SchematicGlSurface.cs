@@ -22,6 +22,7 @@ internal sealed unsafe class SchematicGlSurface : OpenGlControlBase
     {
         public uint Vao, Vbo, Ebo;
         public int IndexCount;
+        public int TranslucentStart;
     }
 
     private readonly ConcurrentQueue<(int Generation, SectionMesh Mesh)> _pendingUploads = new();
@@ -29,6 +30,9 @@ internal sealed unsafe class SchematicGlSurface : OpenGlControlBase
     private GL? _gl;
     private uint _program;
     private int _mvpLocation;
+    private int _atlasLocation;
+    private uint _atlasTexture;
+    private byte[]? _atlasUploaded;
     private uint _lineVao, _lineVbo;
     private int _uploadedGeneration;
     private volatile int _generation;
@@ -39,6 +43,8 @@ internal sealed unsafe class SchematicGlSurface : OpenGlControlBase
     public bool ShowAxes { get; set; } = true;
     public bool ShowBounds { get; set; } = true;
     public Int3? ModelSize { get; set; }
+    /// <summary>Atlas de texturas RGBA (1024×1024) de los modelos del juego; null = sin texturas.</summary>
+    public byte[]? AtlasPixels { get; set; }
     /// <summary>Origen (punto de pegado) en coordenadas del modelo; los ejes parten de él.</summary>
     public Int3 OriginPoint { get; set; }
     public Int3? Selected { get; set; }
@@ -81,6 +87,7 @@ internal sealed unsafe class SchematicGlSurface : OpenGlControlBase
             string header = es ? "#version 300 es\nprecision highp float;\n" : "#version 330 core\n";
             _program = CreateProgram(header + VertexSource, header + FragmentSource);
             _mvpLocation = _gl.GetUniformLocation(_program, "uMvp");
+            _atlasLocation = _gl.GetUniformLocation(_program, "uAtlas");
 
             _lineVao = _gl.GenVertexArray();
             _lineVbo = _gl.GenBuffer();
@@ -102,6 +109,7 @@ internal sealed unsafe class SchematicGlSurface : OpenGlControlBase
         foreach (var m in _meshes.Values) DeleteMesh(m);
         _meshes.Clear();
         _gl.DeleteBuffer(_lineVbo);
+        if (_atlasTexture != 0) _gl.DeleteTexture(_atlasTexture);
         _gl.DeleteVertexArray(_lineVao);
         _gl.DeleteProgram(_program);
         _gl = null;
@@ -129,12 +137,31 @@ internal sealed unsafe class SchematicGlSurface : OpenGlControlBase
         var mvp = Camera.View * Camera.Projection((float)w / h);
         g.UseProgram(_program);
         g.UniformMatrix4(_mvpLocation, 1, false, (float*)&mvp);
+        UploadAtlas();
+        g.ActiveTexture(TextureUnit.Texture0);
+        g.BindTexture(TextureTarget.Texture2D, _atlasTexture);
+        g.Uniform1(_atlasLocation, 0);
 
+        // 1) Opaco y recortado (hojas, plantas, cristal): con profundidad.
         foreach (var mesh in _meshes.Values)
         {
+            if (mesh.TranslucentStart == 0) continue;
             g.BindVertexArray(mesh.Vao);
-            g.DrawElements(PrimitiveType.Triangles, (uint)mesh.IndexCount, DrawElementsType.UnsignedInt, (void*)0);
+            g.DrawElements(PrimitiveType.Triangles, (uint)mesh.TranslucentStart, DrawElementsType.UnsignedInt, (void*)0);
         }
+        // 2) Translúcido (agua, cristal tintado, hielo): mezcla de transparencia sin escribir profundidad.
+        g.Enable(EnableCap.Blend);
+        g.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
+        g.DepthMask(false);
+        foreach (var mesh in _meshes.Values)
+        {
+            int count = mesh.IndexCount - mesh.TranslucentStart;
+            if (count <= 0) continue;
+            g.BindVertexArray(mesh.Vao);
+            g.DrawElements(PrimitiveType.Triangles, (uint)count, DrawElementsType.UnsignedInt, (void*)(mesh.TranslucentStart * sizeof(uint)));
+        }
+        g.DepthMask(true);
+        g.Disable(EnableCap.Blend);
 
         DrawLines();
 
@@ -162,7 +189,7 @@ internal sealed unsafe class SchematicGlSurface : OpenGlControlBase
             if (_meshes.Remove(item.Mesh.Section, out var old)) DeleteMesh(old);
             if (item.Mesh.IsEmpty) continue;
 
-            var gpu = new GpuMesh { Vao = g.GenVertexArray(), Vbo = g.GenBuffer(), Ebo = g.GenBuffer(), IndexCount = item.Mesh.Indices.Length };
+            var gpu = new GpuMesh { Vao = g.GenVertexArray(), Vbo = g.GenBuffer(), Ebo = g.GenBuffer(), IndexCount = item.Mesh.Indices.Length, TranslucentStart = item.Mesh.TranslucentStart };
             g.BindVertexArray(gpu.Vao);
             g.BindBuffer(BufferTargetARB.ArrayBuffer, gpu.Vbo);
             g.BufferData<MeshVertex>(BufferTargetARB.ArrayBuffer, item.Mesh.Vertices, BufferUsageARB.StaticDraw);
@@ -182,6 +209,39 @@ internal sealed unsafe class SchematicGlSurface : OpenGlControlBase
         g.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, stride, (void*)0);
         g.EnableVertexAttribArray(1);
         g.VertexAttribPointer(1, 4, VertexAttribPointerType.UnsignedByte, true, stride, (void*)12);
+        g.EnableVertexAttribArray(2);
+        g.VertexAttribPointer(2, 3, VertexAttribPointerType.Float, false, stride, (void*)16);
+    }
+
+    /// <summary>Sube el atlas a la GPU cuando cambia (texturas de 16×16 sin suavizado, como en el juego).</summary>
+    private void UploadAtlas()
+    {
+        var g = _gl!;
+        var pixels = AtlasPixels;
+        if (_atlasTexture == 0)
+        {
+            _atlasTexture = g.GenTexture();
+            g.BindTexture(TextureTarget.Texture2D, _atlasTexture);
+            byte[] white = [255, 255, 255, 255];
+            fixed (byte* p = white)
+                g.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.Rgba8, 1, 1, 0, PixelFormat.Rgba, PixelType.UnsignedByte, p);
+            SetNearest();
+        }
+        if (pixels is null || ReferenceEquals(pixels, _atlasUploaded)) return;
+        g.BindTexture(TextureTarget.Texture2D, _atlasTexture);
+        uint size = (uint)Math.Sqrt(pixels.Length / 4);
+        fixed (byte* p = pixels)
+            g.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.Rgba8, size, size, 0, PixelFormat.Rgba, PixelType.UnsignedByte, p);
+        SetNearest();
+        _atlasUploaded = pixels;
+
+        void SetNearest()
+        {
+            g.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Nearest);
+            g.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Nearest);
+            g.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)TextureWrapMode.ClampToEdge);
+            g.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.ClampToEdge);
+        }
     }
 
     private void DrawLines()
@@ -266,6 +326,7 @@ internal sealed unsafe class SchematicGlSurface : OpenGlControlBase
         g.AttachShader(p, f);
         g.BindAttribLocation(p, 0, "aPos");
         g.BindAttribLocation(p, 1, "aColor");
+        g.BindAttribLocation(p, 2, "aTex");
         g.LinkProgram(p);
         g.GetProgram(p, ProgramPropertyARB.LinkStatus, out int ok);
         if (ok == 0) throw new InvalidOperationException("Error al enlazar shaders: " + g.GetProgramInfoLog(p));
@@ -288,19 +349,32 @@ internal sealed unsafe class SchematicGlSurface : OpenGlControlBase
     private const string VertexSource = """
         in vec3 aPos;
         in vec4 aColor;
+        in vec3 aTex;
         uniform mat4 uMvp;
-        out vec3 vColor;
+        out vec4 vColor;
+        out vec3 vTex;
         void main() {
-            vColor = aColor.rgb;
+            vColor = aColor;
+            vTex = aTex;
             gl_Position = uMvp * vec4(aPos, 1.0);
         }
         """;
 
+    // Tesela −1: solo color. Si no, se toma la textura de su tesela del atlas (64×64 teselas) repitiéndola
+    // bloque a bloque (fract) para que las caras unidas por el mallado voraz se vean igual que sueltas.
     private const string FragmentSource = """
-        in vec3 vColor;
+        in vec4 vColor;
+        in vec3 vTex;
+        uniform sampler2D uAtlas;
         out vec4 fragColor;
         void main() {
-            fragColor = vec4(vColor, 1.0);
+            if (vTex.z < -0.5) { fragColor = vec4(vColor.rgb, 1.0); return; }
+            float tile = floor(vTex.z + 0.5);
+            vec2 cell = vec2(mod(tile, 64.0), floor(tile / 64.0));
+            vec2 f = clamp(fract(vTex.xy), 0.0005, 0.9995);
+            vec4 c = texture(uAtlas, (cell + f) / 64.0) * vColor;
+            if (c.a < 0.1) discard;
+            fragColor = c;
         }
         """;
 }
