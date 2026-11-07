@@ -143,6 +143,11 @@ public class BlockModelTests
         Assert.Equal(6, conduit.Quads.Count);
         Assert.All(conduit.Quads, q => Assert.All(q.Positions, p => Assert.InRange(p.X, 5 / 16f - 1e-4f, 11 / 16f + 1e-4f)));
         Assert.Equal(54, lib.Get(B("copper_golem_statue[copper_golem_pose=standing,facing=south,waterlogged=false]"))!.Quads.Count);
+        // Postura en estrella: brazos levantados por encima de la cabeza (hasta 21/16).
+        var star = lib.Get(B("copper_golem_statue[copper_golem_pose=star,facing=south,waterlogged=false]"))!;
+        Assert.Contains(star.Quads, q => q.Positions.Any(p => MathF.Abs(p.Y - 21 / 16f) < 1e-4f));
+        var sitting = lib.Get(B("copper_golem_statue[copper_golem_pose=sitting,facing=south,waterlogged=false]"))!;
+        Assert.True(sitting.Quads.Max(q => q.Positions.Max(p => p.Y)) < star.Quads.Max(q => q.Positions.Max(p => p.Y)));
         Assert.Null(lib.Get(B("oxidized_copper_golem_statue[copper_golem_pose=standing,facing=south,waterlogged=false]"))); // sin su textura
         var left = lib.Get(B("chest[facing=south,type=left,waterlogged=false]"))!;
         Assert.Contains(left.Quads, q => q.Positions.Any(p => p.X < 0.01f) && q.Normal == Face.Up); // se une con su pareja

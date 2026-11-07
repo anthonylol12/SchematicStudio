@@ -114,11 +114,14 @@ public static class LegacyShapes
     {
         var kind = Kind(b);
         var values = new List<(string, string)>();
+        // Muros (1.16+): un lado es «tall» si encima hay un bloque que lo cubre (bloque completo u otro muro); si no, «low».
+        var aboveBlock = At(s, p.X, p.Y + 1, p.Z);
+        string wallSide = IsSolid(aboveBlock) || (aboveBlock is not null && Kind(aboveBlock) == ShapeKind.Wall) ? "tall" : "low";
         var connected = new bool[4];
         for (int i = 0; i < 4; i++)
         {
             connected[i] = Connects(b, kind, At(s, p.X + Offsets[i].X, p.Y, p.Z + Offsets[i].Z), Dirs[i]);
-            values.Add((Dirs[i], kind == ShapeKind.Wall ? (connected[i] ? "low" : "none") : connected[i] ? "true" : "false"));
+            values.Add((Dirs[i], kind == ShapeKind.Wall ? (connected[i] ? wallSide : "none") : connected[i] ? "true" : "false"));
         }
         if (kind == ShapeKind.Wall)
         {

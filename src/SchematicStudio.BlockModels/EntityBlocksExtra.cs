@@ -66,15 +66,48 @@ public sealed partial class BlockModelLibrary
         float angle = FacingAngle(state.Properties.GetValueOrDefault("facing", "south"));
         void Part(float x0, float y0, float z0, float x1, float y1, float z1, int u, int v, int w, int h, int d) =>
             Box(quads, new(x0, y0, z0), new(x1, y1, z1), angle, 0xFFFFFF, EntityFaces(texture, Unwrap(u, v, w, h, d), 64));
-        Part(4, 0, 6, 8, 5, 10, 0, 27, 4, 5, 4);        // pierna derecha
-        Part(8, 0, 6, 12, 5, 10, 16, 27, 4, 5, 4);      // pierna izquierda
-        Part(4, 5, 5, 12, 11, 11, 0, 15, 8, 6, 6);      // cuerpo
-        Part(1, 1, 6, 4, 11, 10, 36, 16, 3, 10, 4);     // brazo derecho
-        Part(12, 1, 6, 15, 11, 10, 50, 16, 3, 10, 4);   // brazo izquierdo
-        Part(4, 11, 3, 12, 16, 13, 0, 0, 8, 5, 10);     // cabeza
-        Part(7, 10, 13, 9, 14, 15, 56, 0, 2, 4, 2);     // nariz
-        Part(7, 16, 7, 9, 20, 9, 37, 8, 2, 4, 2);       // antena
-        Part(6, 20, 6, 10, 24, 10, 37, 0, 4, 4, 4);     // bombilla de la antena
+        // Posturas (aproximadas con piezas rectas): de pie, sentada, corriendo y en estrella.
+        var pose = state.Properties.GetValueOrDefault("copper_golem_pose", "standing");
+        float lift = pose == "sitting" ? -4 : 0; // sentada: el cuerpo baja hasta el suelo
+        switch (pose)
+        {
+            case "sitting": // piernas estiradas hacia delante
+                Part(4, 0, 9, 8, 4, 14, 0, 27, 4, 5, 4);
+                Part(8, 0, 9, 12, 4, 14, 16, 27, 4, 5, 4);
+                break;
+            case "running": // una pierna adelantada y otra atrasada
+                Part(4, 0, 8, 8, 5, 12, 0, 27, 4, 5, 4);
+                Part(8, 0, 4, 12, 5, 8, 16, 27, 4, 5, 4);
+                break;
+            case "star": // piernas abiertas
+                Part(2, 0, 6, 6, 5, 10, 0, 27, 4, 5, 4);
+                Part(10, 0, 6, 14, 5, 10, 16, 27, 4, 5, 4);
+                break;
+            default:
+                Part(4, 0, 6, 8, 5, 10, 0, 27, 4, 5, 4);        // pierna derecha
+                Part(8, 0, 6, 12, 5, 10, 16, 27, 4, 5, 4);      // pierna izquierda
+                break;
+        }
+        Part(4, 5 + lift, 5, 12, 11 + lift, 11, 0, 15, 8, 6, 6);  // cuerpo
+        switch (pose)
+        {
+            case "running": // un brazo hacia delante y otro hacia atrás, horizontales
+                Part(1, 7, 8, 4, 11, 18, 36, 16, 3, 10, 4);
+                Part(12, 7, -2, 15, 11, 8, 50, 16, 3, 10, 4);
+                break;
+            case "star": // brazos levantados
+                Part(0, 11, 6, 3, 21, 10, 36, 16, 3, 10, 4);
+                Part(13, 11, 6, 16, 21, 10, 50, 16, 3, 10, 4);
+                break;
+            default:
+                Part(1, Math.Max(0, 1 + lift), 6, 4, 11 + lift, 10, 36, 16, 3, 10, 4);     // brazo derecho
+                Part(12, Math.Max(0, 1 + lift), 6, 15, 11 + lift, 10, 50, 16, 3, 10, 4);   // brazo izquierdo
+                break;
+        }
+        Part(4, 11 + lift, 3, 12, 16 + lift, 13, 0, 0, 8, 5, 10);     // cabeza
+        Part(7, 10 + lift, 13, 9, 14 + lift, 15, 56, 0, 2, 4, 2);     // nariz
+        Part(7, 16 + lift, 7, 9, 20 + lift, 9, 37, 8, 2, 4, 2);       // antena
+        Part(6, 20 + lift, 6, 10, 24 + lift, 10, 37, 0, 4, 4, 4);     // bombilla de la antena
         return true;
     }
 }

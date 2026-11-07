@@ -45,6 +45,14 @@ public class LegacyShapesTests
         var wall = s.GetBlock(1, 2, 2);
         Assert.Equal(("low", "low", "false"), (wall.Properties["west"], wall.Properties["east"], wall.Properties["up"])); // tramo recto
         Assert.Equal("true", s.GetBlock(0, 2, 2).Properties["up"]); // extremo: con poste
+
+        // Con un bloque encima, los lados del muro son altos.
+        var t = new Schematic(3, 2, 1);
+        t.SetBlock(0, 0, 0, B("cobblestone_wall")); t.SetBlock(1, 0, 0, B("cobblestone_wall")); t.SetBlock(2, 0, 0, B("cobblestone_wall"));
+        t.SetBlock(1, 1, 0, B("stone"));
+        LegacyShapes.Apply(t);
+        Assert.Equal(("tall", "tall"), (t.GetBlock(1, 0, 0).Properties["west"], t.GetBlock(1, 0, 0).Properties["east"]));
+        Assert.Equal("low", t.GetBlock(0, 0, 0).Properties["east"]);
     }
 
     [Fact]
