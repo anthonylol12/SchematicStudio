@@ -13,7 +13,7 @@ namespace SchematicStudio.BlockModels;
 /// condiciones), la cadena de modelos «parent», los elementos con sus caras, coordenadas de textura, rotaciones de
 /// elemento y de bloque, y prepara un atlas de texturas de 16×16 para el visor.
 /// </summary>
-public sealed class BlockModelLibrary
+public sealed partial class BlockModelLibrary
 {
     public const int TileSize = 16;
     public const int AtlasTilesPerRow = 64;
@@ -64,6 +64,8 @@ public sealed class BlockModelLibrary
                     lib._models[name[models.Length..^5]] = ParseJson(e);
                 else if (name.StartsWith(tex + "block/", StringComparison.Ordinal) && name.EndsWith(".png", StringComparison.Ordinal))
                     lib.AddTexture(name[tex.Length..^4], e);
+                else if (name.StartsWith(tex + "entity/", StringComparison.Ordinal) && name.EndsWith(".png", StringComparison.Ordinal) && IsEntityTextureNeeded(name[tex.Length..^4]))
+                    lib._entityPngs[name[tex.Length..^4]] = ReadBytes(e);
             }
             catch (Exception ex) when (ex is JsonException or InvalidDataException)
             {
@@ -80,23 +82,37 @@ public sealed class BlockModelLibrary
         return doc.RootElement.Clone();
     }
 
+    private static byte[] ReadBytes(ZipArchiveEntry entry)
+    {
+        using var ms = new MemoryStream();
+        using (var s = entry.Open()) s.CopyTo(ms);
+        return ms.ToArray();
+    }
+
     private void AddTexture(string name, ZipArchiveEntry entry)
     {
         if (_tileKinds.Count >= MaxTiles) return;
-        using var ms = new MemoryStream();
-        using (var s = entry.Open()) s.CopyTo(ms);
-        using var bitmap = SKBitmap.Decode(ms.ToArray());
+        using var bitmap = SKBitmap.Decode(ReadBytes(entry));
         if (bitmap is null || bitmap.Width == 0) return;
-
-        int tile = _tileKinds.Count;
-        int ox = (tile % AtlasTilesPerRow) * TileSize, oy = (tile / AtlasTilesPerRow) * TileSize;
         // Las texturas animadas son tiras verticales: se usa el primer fotograma (cuadrado superior).
         int frame = Math.Min(bitmap.Width, bitmap.Height);
+        AddTile(name, (x, y) => bitmap.GetPixel(x * frame / TileSize, y * frame / TileSize));
+    }
+
+    /// <summary>Añade una tesela de 16×16 al atlas a partir de una función de muestreo; devuelve su número o −1 si el atlas está lleno.</summary>
+    private int AddTile(string name, Func<int, int, SKColor> sample)
+    {
+        lock (_tileKinds)
+        {
+        if (_tiles.TryGetValue(name, out var existing)) return existing;
+        if (_tileKinds.Count >= MaxTiles) return -1;
+        int tile = _tileKinds.Count;
+        int ox = (tile % AtlasTilesPerRow) * TileSize, oy = (tile / AtlasTilesPerRow) * TileSize;
         bool cutout = false, translucent = false;
         for (int y = 0; y < TileSize; y++)
         for (int x = 0; x < TileSize; x++)
         {
-            var c = bitmap.GetPixel(x * frame / TileSize, y * frame / TileSize);
+            var c = sample(x, y);
             int i = ((oy + y) * AtlasSize + ox + x) * 4;
             AtlasPixels[i] = c.Red; AtlasPixels[i + 1] = c.Green; AtlasPixels[i + 2] = c.Blue; AtlasPixels[i + 3] = c.Alpha;
             if (c.Alpha == 0) cutout = true;
@@ -104,6 +120,9 @@ public sealed class BlockModelLibrary
         }
         _tiles[name] = tile;
         _tileKinds.Add(translucent ? TextureKind.Translucent : cutout ? TextureKind.Cutout : TextureKind.Solid);
+        AtlasVersion++;
+        return tile;
+        }
     }
 
     // ------------------------------------------------------------------ modelo de un estado
@@ -116,7 +135,7 @@ public sealed class BlockModelLibrary
         if (state.Namespace != "minecraft" || state.IsEmpty) return null;
         var block = state.Path;
         if (block is "water" or "bubble_column" or "lava") return Fluid(state, block == "lava" ? "lava" : "water");
-        if (!_blockstates.TryGetValue(block, out var blockstate)) return null;
+        if (!_blockstates.TryGetValue(block, out var blockstate)) return EntityModel(state);
 
         var quads = new List<BakedQuad>();
         bool fullCube = false;
@@ -128,7 +147,7 @@ public sealed class BlockModelLibrary
             fullCube |= single && model.Elements[0].IsFullCube;
             AddModel(quads, model, r, state, allowMerge: single);
         }
-        if (quads.Count == 0) return null;
+        if (quads.Count == 0) return EntityModel(state);
 
         // Oculta a sus vecinos si cada uno de sus 6 lados tiene una cara opaca que lo cubre entero (la hierba también:
         // su capa lateral recortada va encima del cubo).
@@ -283,6 +302,8 @@ public sealed class BlockModelLibrary
     private int ResolveTexture(string reference, IReadOnlyDictionary<string, string> textures)
     {
         var value = reference;
+        // Desde 26.x la referencia puede omitir «#» («"texture": "all"»).
+        if (!value.StartsWith('#') && textures.ContainsKey(value)) value = "#" + value;
         for (int i = 0; i < 10 && value.StartsWith('#'); i++)
             if (!textures.TryGetValue(value[1..], out value!)) return -1;
         return value.StartsWith('#') ? -1 : TileOf(value);

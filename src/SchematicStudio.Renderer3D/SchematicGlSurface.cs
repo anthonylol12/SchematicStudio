@@ -45,6 +45,9 @@ internal sealed unsafe class SchematicGlSurface : OpenGlControlBase
     public Int3? ModelSize { get; set; }
     /// <summary>Atlas de texturas RGBA (1024×1024) de los modelos del juego; null = sin texturas.</summary>
     public byte[]? AtlasPixels { get; set; }
+    /// <summary>Versión del atlas: si cambia (se han añadido teselas), se vuelve a subir.</summary>
+    public int AtlasVersion { get; set; }
+    private int _uploadedVersion = -1;
     /// <summary>Origen (punto de pegado) en coordenadas del modelo; los ejes parten de él.</summary>
     public Int3 OriginPoint { get; set; }
     public Int3? Selected { get; set; }
@@ -227,13 +230,15 @@ internal sealed unsafe class SchematicGlSurface : OpenGlControlBase
                 g.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.Rgba8, 1, 1, 0, PixelFormat.Rgba, PixelType.UnsignedByte, p);
             SetNearest();
         }
-        if (pixels is null || ReferenceEquals(pixels, _atlasUploaded)) return;
+        int version = AtlasVersion;
+        if (pixels is null || (ReferenceEquals(pixels, _atlasUploaded) && version == _uploadedVersion)) return;
         g.BindTexture(TextureTarget.Texture2D, _atlasTexture);
         uint size = (uint)Math.Sqrt(pixels.Length / 4);
         fixed (byte* p = pixels)
             g.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.Rgba8, size, size, 0, PixelFormat.Rgba, PixelType.UnsignedByte, p);
         SetNearest();
         _atlasUploaded = pixels;
+        _uploadedVersion = version;
 
         void SetNearest()
         {

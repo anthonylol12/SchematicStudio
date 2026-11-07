@@ -39,6 +39,7 @@ public class BlockModelTests
             Bin(t + "block/furnace_front.png", Png(SKColors.Black));
             Bin(t + "block/glass.png", Png(SKColors.White, holes: true));
             Bin(t + "block/water_still.png", Png(new SKColor(200, 200, 200, 180)));
+            Bin(t + "entity/chest/normal.png", Png(SKColors.SaddleBrown));
             Text(m + "block/cube.json", Cube);
             Text(m + "block/cube_all.json", """{"parent":"block/cube","textures":{"down":"#all","up":"#all","north":"#all","south":"#all","west":"#all","east":"#all"}}""");
             Text(m + "block/stone.json", """{"parent":"minecraft:block/cube_all","textures":{"all":"minecraft:block/stone"}}""");
@@ -114,8 +115,23 @@ public class BlockModelTests
         var water = lib.Get(B("water[level=0]"))!;
         Assert.All(water.Quads, q => Assert.Equal(TextureKind.Translucent, q.Kind));
         Assert.All(water.Quads, q => Assert.Equal(0x3F76E4u, q.Tint));
-        Assert.Null(lib.Get(B("chest[facing=north,type=single,waterlogged=false]"))); // sin modelo: caja de color
+        Assert.Null(lib.Get(B("ender_chest[facing=north,waterlogged=false]"))); // sin textura de entidad: caja de color
         Assert.Null(lib.Get(B("air")));
+    }
+
+    [Fact]
+    public void EntityBlocks_ChestIsBuiltFromItsEntityTexture()
+    {
+        var lib = Library();
+        var south = lib.Get(B("chest[facing=south,type=single,waterlogged=false]"))!;
+        Assert.Equal(18, south.Quads.Count); // base, tapa y cerrojo
+        Assert.False(south.Occludes);
+        // El cerrojo sobresale por el frente: hacia el sur, y al girar el cofre hacia el este, hacia el este.
+        Assert.Contains(south.Quads, q => q.Positions.All(p => p.Z == 1f));
+        var east = lib.Get(B("chest[facing=east,type=single,waterlogged=false]"))!;
+        Assert.Contains(east.Quads, q => q.Positions.All(p => MathF.Abs(p.X - 1f) < 1e-4f));
+        var left = lib.Get(B("chest[facing=south,type=left,waterlogged=false]"))!;
+        Assert.Contains(left.Quads, q => q.Positions.Any(p => p.X < 0.01f) && q.Normal == Face.Up); // se une con su pareja
     }
 
     [Fact]

@@ -26,6 +26,8 @@ return args[0] switch
     "dumpchunk" when args.Length >= 4 => DumpChunk(args[1], int.Parse(args[2]), int.Parse(args[3])),
     "dumpnbt" when args.Length >= 2 => DumpNbt(args[1]),
     "compare" when args.Length >= 3 => CompareFiles(args[1], args[2]),
+    "models" => ModelsReport(args[1..]),
+    "showcase" when args.Length >= 2 => Showcase(args[1]),
     "validate" when args.Length >= 2 => Validate(args[1..]),
     "transform" when args.Length >= 3 => Transform(args[1..]),
     "orientset" when args.Length >= 3 => OrientSet(args[1], int.Parse(args[2])),
@@ -469,4 +471,75 @@ static int Inspect(string[] a)
     Console.WriteLine(new string('─', 80));
     Console.WriteLine($"{files.Count - failures}/{files.Count} archivos importados correctamente.");
     return failures == 0 ? 0 : 1;
+}
+
+// models [estado...]: carga los modelos del .jar más reciente e indica qué bloques no tienen modelo (se dibujan como caja).
+static int ModelsReport(string[] states)
+{
+    var jars = BlockDatabaseBuilder.FindClientJars();
+    var db = LoadDb();
+    var jar = jars.FirstOrDefault(j => Path.GetFileNameWithoutExtension(j) == db.VisualsSource) ?? jars[0];
+    var lib = SchematicStudio.BlockModels.BlockModelLibrary.Load(jar);
+    Console.WriteLine($"{lib.Source}: {lib.BlockStateCount} bloques, {lib.ModelCount} modelos, {lib.TileCount} teselas");
+    if (states.Length > 0)
+    {
+        foreach (var s in states)
+        {
+            var m = lib.Get(BlockState.Parse(s));
+            Console.WriteLine($"  {s}: {(m is null ? "SIN MODELO" : $"{m.Quads.Count} caras, ocluye={m.Occludes}")}");
+        }
+        return 0;
+    }
+    var version = db.Versions.Where(v => !v.IsLegacy).MaxBy(v => v.DataVersion)!;
+    var missing = version.Blocks.Where(b => !b.EndsWith("air") && b != "minecraft:structure_void" && lib.Get(BlockState.Parse(b)) is null).OrderBy(b => b).ToList();
+    Console.WriteLine($"Sin modelo ({missing.Count}): {string.Join(", ", missing)}");
+    return 0;
+}
+
+// showcase <salida.schem>: bloques que el juego dibuja como entidad (cofres, shulker, cabezas, estandartes…) para revisarlos en el visor.
+static int Showcase(string output)
+{
+    var s = new Schematic(20, 4, 14) { DataVersion = 4671 };
+    var stone = BlockState.Parse("stone_bricks");
+    for (int x = 0; x < s.Width; x++) for (int z = 0; z < s.Length; z++) s.SetBlock(x, 0, z, stone);
+    string[] dirs = ["north", "east", "south", "west"];
+    for (int i = 0; i < 4; i++)
+    {
+        s.SetBlock(1 + i * 2, 1, 1, BlockState.Parse($"chest[facing={dirs[i]},type=single,waterlogged=false]"));
+        s.SetBlock(1 + i * 2, 1, 3, BlockState.Parse($"{(i % 2 == 0 ? "trapped_chest" : "ender_chest")}[facing={dirs[i]},type=single,waterlogged=false]"));
+        s.SetBlock(1 + i * 2, 1, 5, BlockState.Parse($"{new[] { "copper_chest", "exposed_copper_chest", "weathered_copper_chest", "oxidized_copper_chest" }[i]}[facing=south,type=single,waterlogged=false]"));
+    }
+    s.SetBlock(10, 1, 1, BlockState.Parse("chest[facing=south,type=left,waterlogged=false]"));
+    s.SetBlock(11, 1, 1, BlockState.Parse("chest[facing=south,type=right,waterlogged=false]"));
+    string[] colors = ["", "red_", "blue_", "lime_", "black_", "white_"];
+    string[] facings = ["up", "north", "east", "down", "south", "west"];
+    for (int i = 0; i < colors.Length; i++) s.SetBlock(1 + i * 2, 1, 7, BlockState.Parse($"{colors[i]}shulker_box[facing={facings[i]}]"));
+    string[] heads = ["skeleton_skull", "wither_skeleton_skull", "zombie_head", "creeper_head", "player_head", "piglin_head"];
+    for (int i = 0; i < heads.Length; i++)
+    {
+        s.SetBlock(1 + i * 2, 1, 9, BlockState.Parse($"{heads[i]}[powered=false,rotation={i * 2}]"));
+        var wall = heads[i].Replace("_skull", "_wall_skull").Replace("_head", "_wall_head");
+        s.SetBlock(1 + i * 2, 2, 13, stone);
+        s.SetBlock(1 + i * 2, 2, 12, BlockState.Parse($"{wall}[facing=north,powered=false]"));
+    }
+    string[] dyes = ["white", "red", "blue", "yellow", "lime", "black"];
+    for (int i = 0; i < dyes.Length; i++)
+    {
+        s.SetBlock(14, 1, 1 + i * 2, BlockState.Parse($"{dyes[i]}_banner[rotation={i * 2}]"));
+        s.SetBlock(19, 3, 1 + i * 2, stone);
+        s.SetBlock(18, 3, 1 + i * 2, BlockState.Parse($"{dyes[i]}_wall_banner[facing=west]"));
+    }
+    s.SetBlock(16, 1, 12, BlockState.Parse("decorated_pot[cracked=false,facing=north,waterlogged=false]"));
+    s.SetBlock(12, 1, 3, BlockState.Parse("oak_sign[rotation=0,waterlogged=false]"));
+    s.SetBlock(12, 1, 5, BlockState.Parse("red_bed[facing=south,occupied=false,part=foot]"));
+    s.SetBlock(12, 1, 6, BlockState.Parse("red_bed[facing=south,occupied=false,part=head]"));
+    var db = LoadDb();
+    var version = db.ForDataVersion(s.DataVersion)!;
+    var plan = SchematicStudio.FormatConverter.SchematicExporter.Plan(new SchematicStudio.FormatConverter.ExportRequest
+    {
+        Source = s, SourceVersion = version, TargetVersion = version, Format = SchematicStudio.FormatConverter.ExportFormat.SpongeV3,
+    }, db);
+    var result = SchematicStudio.FormatConverter.SchematicExporter.Export(plan, output);
+    Console.WriteLine($"{Path.GetFileName(result.Path)} · {(result.Verified ? "VERIFICADO" : "DIFERENCIAS")}");
+    return 0;
 }

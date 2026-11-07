@@ -193,7 +193,11 @@ public sealed class SchematicViewport : Panel
         if (s.Palette.Count != _appearance.Length)
         {
             _appearance = SectionMeshBuilder.ResolvePalette(s, _hidden, _colorOverride);
-            if (_models is not null && BlockModelProvider.Library is { } lib) _models = SectionMeshBuilder.ResolveModels(s, lib);
+            if (_models is not null && BlockModelProvider.Library is { } lib)
+            {
+                _models = SectionMeshBuilder.ResolveModels(s, lib);
+                _surface.AtlasVersion = lib.AtlasVersion;
+            }
         }
         var appearance = _appearance;
         var models = _models;
@@ -292,6 +296,7 @@ public sealed class SchematicViewport : Panel
         var library = _useTextures && _colorOverride is null ? BlockModelProvider.Library : null;
         _models = library is null ? null : SectionMeshBuilder.ResolveModels(schematic, library);
         _surface.AtlasPixels = library?.AtlasPixels;
+        _surface.AtlasVersion = library?.AtlasVersion ?? 0;
         var models = _models;
         var hiddenPositions = _hiddenPositions;
         var cts = new CancellationTokenSource();

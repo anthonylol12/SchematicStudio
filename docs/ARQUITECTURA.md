@@ -35,10 +35,10 @@ src/
 tools/
   SchematicStudio.Cli             Herramienta de línea de comandos (pruebas y diagnóstico)
 tests/
-  SchematicStudio.Tests           180 pruebas
+  SchematicStudio.Tests           181 pruebas
 ```
 
-Pendiente: modelos de los bloques que el juego dibuja como entidad (cofres, carteles, camas, estandartes, cabezas).
+Bloques dibujados como entidad (`EntityBlocks.cs`): cofres, cajas de shulker, cabezas, estandartes y vasijas se reconstruyen con cajas y el desplegado estándar de las texturas de entidad (cada zona se copia a una tesela propia; las del cofre, modelo con Y hacia arriba, se invierten en vertical). Carteles y camas tienen modelo de bloque desde 26.x. Pendiente: conducto, estatuas de gólem de cobre y cabeza de dragón.
 
 ## Modelo interno (`Core/Model`)
 
