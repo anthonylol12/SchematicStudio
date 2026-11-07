@@ -27,6 +27,8 @@ return args[0] switch
     "dumpnbt" when args.Length >= 2 => DumpNbt(args[1]),
     "compare" when args.Length >= 3 => CompareFiles(args[1], args[2]),
     "models" => ModelsReport(args[1..]),
+    "legacyplace" when args.Length >= 6 => Legacy112.Place(args[1], int.Parse(args[2]), int.Parse(args[3]), int.Parse(args[4]), args[5]),
+    "verifylegacy" when args.Length >= 6 => Legacy112.Verify(args[1], args[2], int.Parse(args[3]), int.Parse(args[4]), int.Parse(args[5])),
     "shapecheck" when args.Length >= 3 => ShapeCheck(args[1], args[2]),
     "showcase" when args.Length >= 2 => Showcase(args[1]),
     "validate" when args.Length >= 2 => Validate(args[1..]),

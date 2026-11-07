@@ -35,6 +35,25 @@ public static class LegacyBlockReverseMapping
             if (!list.Any(c => c.State == state)) list.Add(new Candidate(state, new LegacyId(id, data)));
         }
 
+        // En 1.12 varios data pueden describir el mismo estado (p. ej. cofre 0, 1 y 2 = norte), pero solo uno es válido:
+        // el juego cambia 0/1 por 2 al guardar. Si un estado sale de 0 o 1 y también de un valor entre 2 y 5, se usa este.
+        // (Detectado colocando .schematic exportados en un servidor 1.12.2: cofres, hornos, escaleras de mano,
+        // carteles y estandartes de pared mirando al norte quedaban con data 0.)
+        // Solo en los bloques que guardan su orientación horizontal como 2–5 (cofres, hornos, escaleras de mano,
+        // carteles y estandartes de pared, tolvas); en otros (camas, calabazas, vallas…) 0 y 1 son valores válidos.
+        int[] facing2to5 = [54, 61, 62, 65, 68, 130, 146, 154, 177];
+        foreach (int id in facing2to5)
+        {
+            var byState = Enumerable.Range(0, 16).GroupBy(d => LegacyBlockMapping.Map(id, d).ToString());
+            foreach (var g in byState)
+            {
+                var datas = g.ToList();
+                if (exact.TryGetValue(g.Key, out var current) && current.Id == id && current.Data <= 1 &&
+                    datas.Any(d => d <= 1) && datas.FirstOrDefault(d => d is >= 2 and <= 5) is int valid and > 0)
+                    exact[g.Key] = new LegacyId(id, valid);
+            }
+        }
+
         // Preferencias: bloques fuente (no fluyentes), hojas que no se descomponen y antorchas de suelo «estándar».
         exact["minecraft:water"] = new LegacyId(9, 0);
         exact["minecraft:lava"] = new LegacyId(11, 0);

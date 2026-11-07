@@ -19,6 +19,21 @@ public class LegacyShapesTests
         Assert.True(exact);
     }
 
+    [Theory]
+    [InlineData("chest[facing=north,type=single,waterlogged=false]", 54, 2)]
+    [InlineData("furnace[facing=north,lit=false]", 61, 2)]
+    [InlineData("ladder[facing=north,waterlogged=false]", 65, 2)]
+    [InlineData("oak_wall_sign[facing=north,waterlogged=false]", 68, 2)]
+    [InlineData("white_wall_banner[facing=north]", 177, 2)]
+    [InlineData("red_bed[facing=south,occupied=false,part=foot]", 26, 0)]  // en la cama, 0 sí es válido
+    [InlineData("carved_pumpkin[facing=south]", 86, 0)]
+    public void Export_UsesTheDataValueThatMinecraft112Keeps(string state, int id, int data)
+    {
+        // Comprobado en un servidor 1.12.2: el juego cambia data 0 por 2 en los bloques que guardan su orientación como 2–5.
+        Assert.True(LegacyBlockReverseMapping.TryMap(B(state), out var legacy, out _));
+        Assert.Equal((id, data), (legacy.Id, legacy.Data));
+    }
+
     [Fact]
     public void Fences_Panes_Walls_ConnectLikeTheGame()
     {

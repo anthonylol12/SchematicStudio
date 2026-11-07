@@ -35,7 +35,7 @@ src/
 tools/
   SchematicStudio.Cli             Herramienta de línea de comandos (pruebas y diagnóstico)
 tests/
-  SchematicStudio.Tests           188 pruebas
+  SchematicStudio.Tests           195 pruebas
 ```
 
 Bloques dibujados como entidad (`EntityBlocks.cs`): cofres, cajas de shulker, cabezas, estandartes y vasijas se reconstruyen con cajas y el desplegado estándar de las texturas de entidad (cada zona se copia a una tesela propia; las del cofre, modelo con Y hacia arriba, se invierten en vertical). Los dibujos de los estandartes (`patterns` desde 1.20.5 o `Patterns` con códigos antiguos) y los fragmentos de las vasijas (`sherds`) se leen de la entidad de bloque: `GetWithData` crea un modelo por combinación (teselas compuestas: base teñida + capas teñidas superpuestas por transparencia) y el mallador lo usa en esa posición (`ResolvePositionModels`). Carteles y camas tienen modelo de bloque desde 26.x. `EntityBlocksExtra.cs`: conducto (carcasa 6×6×6), cabeza de dragón (cráneo y hocico a escala 0,75) y estatuas de gólem de cobre (9 piezas; posturas de pie, sentada, corriendo y en estrella aproximadas con piezas rectas). Con esto todos los bloques visibles de la versión instalada tienen modelo (`cli models`).
@@ -119,6 +119,7 @@ Detalles de cada formato:
 - **`LegacyBlockReverseMapping`:** inversa exacta de `LegacyBlockMapping`; una prueba recorre todos los id:data vanilla.
   - Para estados modernos con propiedades nuevas, elige la variante legacy cuyas propiedades estén todas presentes y coincidan en mayor número.
   - Preferencias: agua y lava quietas, hojas que no se descomponen y antorcha con data 5.
+  - En cofres, hornos, escaleras de mano, carteles y estandartes de pared y tolvas, la orientación es data 2–5; los estados que también salen de 0/1 se escriben con 2–5 (1.12 corrige 0/1 a 2 al guardar). Comprobado en un servidor 1.12.2 con `cli legacyplace` y `cli verifylegacy`.
 - **`SchematicExporter.Plan`:**
   1. Convierte de versión si hace falta: reutiliza la conversión revisada si el destino coincide; si no, convierte con las reglas y la similitud actuales.
   2. Aproxima los bloques «sin equivalencia» con el mejor candidato de su familia (opcional), sin modificar la conversión revisada.

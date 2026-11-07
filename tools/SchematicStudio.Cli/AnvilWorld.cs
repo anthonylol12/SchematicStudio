@@ -13,9 +13,28 @@ internal sealed class AnvilWorld(string regionFolder)
 
     public int ChunksRead => _chunks.Count(c => c.Value is not null);
 
+    /// <summary>Id y data de un mundo 1.12 o anterior (secciones con Blocks/Data/Add); null si el chunk no existe o no es legacy.</summary>
+    public (int Id, int Data)? GetLegacy(int x, int y, int z)
+    {
+        var chunk = Chunk(x >> 4, z >> 4);
+        if (chunk is null || !chunk.TryGet<NbtCompound>("Level", out var level) || !level.TryGet<NbtList>("Sections", out var sections)) return null;
+        foreach (var s in sections.OfTagType<NbtCompound>())
+        {
+            if (s.TryGetInt("Y") != (y >> 4) || !s.TryGet<NbtByteArray>("Blocks", out var blocks)) continue;
+            int i = ((y & 15) << 8) | ((z & 15) << 4) | (x & 15);
+            int id = blocks.Value[i] & 0xFF;
+            if (s.TryGet<NbtByteArray>("Add", out var add)) id |= ((i & 1) == 0 ? add.Value[i >> 1] & 0x0F : (add.Value[i >> 1] >> 4) & 0x0F) << 8;
+            int data = s.TryGet<NbtByteArray>("Data", out var d) ? ((i & 1) == 0 ? d.Value[i >> 1] & 0x0F : (d.Value[i >> 1] >> 4) & 0x0F) : 0;
+            return (id, data);
+        }
+        return (0, 0);
+    }
+
     public BlockState? GetBlock(int x, int y, int z)
     {
         var chunk = Chunk(x >> 4, z >> 4);
+        if (chunk is not null && chunk.Contains("Level") && GetLegacy(x, y, z) is { } legacy)
+            return SchematicStudio.Core.Legacy.LegacyBlockMapping.Map(legacy.Id, legacy.Data);
         if (chunk is null || !chunk.TryGet<NbtList>("sections", out var sections)) return null;
         int sy = y >> 4;
         foreach (var s in sections.OfTagType<NbtCompound>())
