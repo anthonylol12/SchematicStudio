@@ -168,6 +168,24 @@ public class EditorTests
         conv.Rebuild();
         Assert.Equal("minecraft:stone", conv.Converted.GetBlock(0, 0, 0).Name);
     }
+    [Fact]
+    public void ConversionEntityEdits_SurviveRebuild()
+    {
+        var older = new GameVersion { Id = "o", DataVersion = 1, IsLegacy = false, Source = "t", Blocks = ["minecraft:stone", "minecraft:chest"] };
+        var db = new BlockDatabase([older], new Dictionary<string, BlockVisual>(), null);
+        var conv = VersionConversion.Run(Floor(), older, older, db);
+        var session = new EditSession(() => conv.Converted);
+        session.Applied += (_, changes) => { foreach (var c in changes) conv.SetBlockOverride(c.Position, c.New, c.NewEntity); };
+        // Se pega un cofre con contenido sobre la construcción convertida…
+        var chest = new BlockEntityData(Int3.Zero, "minecraft:chest", new Core.Nbt.NbtCompound { ["CustomName"] = new Core.Nbt.NbtString("\"Botín\"") });
+        var clip = new BlockClipboard(new Int3(1, 1, 1), [(Int3.Zero, BlockState.Parse("chest[facing=north,type=single,waterlogged=false]"), chest)]);
+        session.Paste(clip, new Int3(1, 1, 1), out _);
+        // …y al regenerar la conversión (cambiar una sustitución o regla) el cofre conserva su contenido.
+        conv.Rebuild();
+        var be = Assert.Single(conv.Converted.BlockEntities, b => b.Position == new Int3(1, 1, 1));
+        Assert.True(be.Data.Contains("CustomName"));
+        Assert.Equal(new Int3(1, 1, 1), Assert.Single(conv.EntityOverrides).Key);
+    }
 }
 
 public class LibraryTests

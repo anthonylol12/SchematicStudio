@@ -104,7 +104,7 @@ public sealed partial class MainWindowViewModel
             _editConverted = new EditSession(() => _conversion?.Converted);
             _editConverted.Applied += (op, changes) =>
             {
-                foreach (var c in changes) _conversion?.SetBlockOverride(c.Position, c.New);
+                foreach (var c in changes) _conversion?.SetBlockOverride(c.Position, c.New, c.NewEntity);
                 OnEdited(changes, isConverted: true);
             };
         }

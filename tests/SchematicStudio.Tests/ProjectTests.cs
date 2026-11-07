@@ -130,6 +130,31 @@ public class ProjectTests
     }
 
     [Fact]
+    public void Project_KeepsConvertedEntityEditsAndUndoableTransforms()
+    {
+        var s = Sample(3465);
+        var before = new Schematic(2, 1, 2) { DataVersion = 3465 };
+        before.SetBlock(1, 0, 1, BlockState.Parse("gold_block"));
+        var steps = new List<(Schematic, string)> { (before, "Rotado 90° horario") };
+        var overrides = new Dictionary<Int3, BlockEntityData?>
+        {
+            [new Int3(2, 0, 2)] = new BlockEntityData(new Int3(2, 0, 2), "minecraft:chest", new NbtCompound { ["CustomName"] = new NbtString("\"Botín\"") }),
+            [new Int3(0, 0, 0)] = null, // bloque cuya entidad se quitó
+        };
+        var path = TempPath();
+        ProjectFile.Save(path, s, new ProjectInfo { DataVersion = 3465 }, null, overrides, steps);
+
+        var c = ProjectFile.LoadFull(path);
+        Assert.Equal(2, c.EntityOverrides.Count);
+        Assert.True(c.EntityOverrides[new Int3(2, 0, 2)]!.Data.Contains("CustomName"));
+        Assert.Null(c.EntityOverrides[new Int3(0, 0, 0)]);
+        var (model, description) = Assert.Single(c.TransformSteps);
+        Assert.Equal("Rotado 90° horario", description);
+        Assert.Equal((2, 1, 2), (model.Width, model.Height, model.Length));
+        Assert.Equal("minecraft:gold_block", model.GetBlock(1, 0, 1).Name);
+    }
+
+    [Fact]
     public void Load_RejectsNonProjects()
     {
         var path = TempPath();

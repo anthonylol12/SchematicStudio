@@ -83,7 +83,9 @@ public sealed partial class MainWindowViewModel
         try
         {
             var history = CurrentHistory(out int dropped);
-            await Task.Run(() => ProjectFile.Save(path, s, info, history));
+            var entities = _conversion?.EntityOverrides;
+            var steps = TransformStepsToSave();
+            await Task.Run(() => ProjectFile.Save(path, s, info, history, entities, steps));
             if (dropped > 0) Log(LogLevel.Info, $"El historial era muy grande: se han guardado las ediciones más recientes ({dropped} operaciones antiguas no se guardan).");
             _projectPath = path;
             IsDirty = false;
@@ -110,6 +112,10 @@ public sealed partial class MainWindowViewModel
         if (_editOriginal is not { } e) return ProjectHistory.Empty;
         return new ProjectHistory(e.History, e.RedoStack).Trim(out dropped);
     }
+
+    /// <summary>Construcciones anteriores a cada transformación, de la más antigua a la más reciente (para deshacerlas al reabrir).</summary>
+    private List<(Schematic Model, string Description)> TransformStepsToSave() =>
+        _transformUndo.Reverse().Select(t => (t.Schematic, t.Description)).ToList();
 
     private ProjectInfo BuildProjectInfo()
     {
@@ -160,14 +166,16 @@ public sealed partial class MainWindowViewModel
         Schematic model;
         ProjectInfo info;
         ProjectHistory history;
+        ProjectContents contents;
         SchematicAnalysis analysis;
         try
         {
-            (model, info, history, analysis) = await Task.Run(() =>
+            (contents, analysis) = await Task.Run(() =>
             {
-                var (m, i, h) = ProjectFile.LoadWithHistory(path);
-                return (m, i, h, SchematicAnalyzer.Analyze(m));
+                var c = ProjectFile.LoadFull(path);
+                return (c, SchematicAnalyzer.Analyze(c.Model));
             });
+            (model, info, history) = (contents.Model, contents.Info, contents.History);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or NbtFormatException
                                        or System.Text.Json.JsonException or UnsupportedSchematicException or InvalidOperationException)
@@ -183,6 +191,12 @@ public sealed partial class MainWindowViewModel
         if (info.ImportedOrigin is { Length: 3 } o) _importedOrigin = new Int3(o[0], o[1], o[2]);
         _importedWorldOrigin = info.ImportedWorldOrigin is { Length: 3 } w ? new Int3(w[0], w[1], w[2]) : null;
         foreach (var note in info.Notes) Log(LogLevel.Info, note);
+        if (contents.TransformSteps.Count > 0)
+        {
+            foreach (var (m, d) in contents.TransformSteps) _transformUndo.Push((m, d));
+            OnPropertyChanged(nameof(CanUndoTransform));
+            Log(LogLevel.Info, $"Se pueden deshacer {contents.TransformSteps.Count} transformaciones guardadas en el proyecto.");
+        }
         if (history.OperationCount > 0 && _editOriginal is { } edit)
         {
             edit.Restore(history.Undo, history.Redo);
@@ -195,13 +209,13 @@ public sealed partial class MainWindowViewModel
         if (!fromRecovery) AddRecent(path);
         Log(LogLevel.Info, $"Proyecto abierto: {path} (guardado el {info.SavedAtUtc.ToLocalTime():g}).");
 
-        if (info.Conversion is { } c) await RestoreConversionAsync(c, info.DisplayMode);
+        if (info.Conversion is { } c) await RestoreConversionAsync(c, info.DisplayMode, contents.EntityOverrides);
         IsDirty = fromRecovery;
         _changedSinceAutosave = false;
         UpdateTitle();
     }
 
-    private async Task RestoreConversionAsync(ConversionState state, int displayMode)
+    private async Task RestoreConversionAsync(ConversionState state, int displayMode, IReadOnlyDictionary<Int3, BlockEntityData?> entityOverrides)
     {
         await _databaseReady.Task;
         if (_db is null) { Log(LogLevel.Warning, "La base de datos de bloques no está disponible: no se puede rehacer la conversión del proyecto."); return; }
@@ -230,7 +244,9 @@ public sealed partial class MainWindowViewModel
         foreach (var o in state.BlockOverrides)
         {
             if (!conv.Original.Contains(o.X, o.Y, o.Z)) { skipped++; continue; }
-            conv.SetBlockOverride(new Int3(o.X, o.Y, o.Z), BlockState.Parse(o.State));
+            var pos = new Int3(o.X, o.Y, o.Z);
+            if (entityOverrides.TryGetValue(pos, out var entity)) conv.SetBlockOverride(pos, BlockState.Parse(o.State), entity);
+            else conv.SetBlockOverride(pos, BlockState.Parse(o.State));
             restored++;
         }
         if (restored > 0) conv.Rebuild();
@@ -328,7 +344,7 @@ public sealed partial class MainWindowViewModel
         try
         {
             var info = BuildProjectInfo() with { ProjectPath = _projectPath };
-            ProjectFile.Save(AutosavePath(Environment.ProcessId), s, info, CurrentHistory(out _));
+            ProjectFile.Save(AutosavePath(Environment.ProcessId), s, info, CurrentHistory(out _), _conversion?.EntityOverrides, TransformStepsToSave());
             _changedSinceAutosave = false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)

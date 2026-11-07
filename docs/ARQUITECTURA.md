@@ -35,7 +35,7 @@ src/
 tools/
   SchematicStudio.Cli             Herramienta de línea de comandos (pruebas y diagnóstico)
 tests/
-  SchematicStudio.Tests           186 pruebas
+  SchematicStudio.Tests           188 pruebas
 ```
 
 Bloques dibujados como entidad (`EntityBlocks.cs`): cofres, cajas de shulker, cabezas, estandartes y vasijas se reconstruyen con cajas y el desplegado estándar de las texturas de entidad (cada zona se copia a una tesela propia; las del cofre, modelo con Y hacia arriba, se invierten en vertical). Los dibujos de los estandartes (`patterns` desde 1.20.5 o `Patterns` con códigos antiguos) y los fragmentos de las vasijas (`sherds`) se leen de la entidad de bloque: `GetWithData` crea un modelo por combinación (teselas compuestas: base teñida + capas teñidas superpuestas por transparencia) y el mallador lo usa en esa posición (`ResolvePositionModels`). Carteles y camas tienen modelo de bloque desde 26.x. Pendiente: conducto, estatuas de gólem de cobre y cabeza de dragón.
@@ -142,7 +142,7 @@ Detalles de cada formato:
   - Deshacer y rehacer aplican la lista invertida o la original.
   - Las entidades de bloque se conservan si el tipo no cambia, se eliminan si cambia y viajan con copiar/pegar.
   - `Applied` informa de las posiciones cambiadas.
-- **Ediciones sobre la conversión:** `VersionConversion.SetBlockOverride` guarda cada corrección bloque a bloque y `Rebuild` la vuelve a aplicar tras regenerar. Limitación: las entidades de bloque editadas en la vista convertida no se conservan al regenerar.
+- **Ediciones sobre la conversión:** `VersionConversion.SetBlockOverride` guarda cada corrección bloque a bloque y `Rebuild` la vuelve a aplicar tras regenerar. También guarda la entidad de bloque que queda en cada posición (`EntityOverrides`), así que un cofre pegado o un cartel cambiado en la vista convertida conserva su contenido.
 - **Redibujado parcial:** `SchematicViewport.UpdatePositions` regenera solo las secciones de 32³ que contienen posiciones cambiadas y sus vecinas, y conserva la generación de mallas; la surface sustituye cada sección por clave. A partir de 200.000 posiciones se regenera todo.
 - **Ocultar bloques concretos:** `SectionMeshBuilder.Build(…, hiddenPositions)` no dibuja esos bloques y deja visibles las caras de sus vecinos.
 - **`BlockLibrary`:** bloques de una versión (sin los técnicos), con categoría deducida de la forma (`BlockShape`), el material (`BlockSimilarity.MaterialOf`) y el nombre, color medido y versión de introducción. El pincel conserva las propiedades del bloque reemplazado solo si son de la misma familia y el destino las tiene (catálogo oficial o blockstates).
@@ -166,7 +166,7 @@ Detalles de cada formato:
 
 ## Proyectos, recuperación y validación (Fase 7)
 
-- **`ProjectFile` (.ssproj):** ZIP con `project.json` (`ProjectInfo`: formato, versión de la app, archivo de origen, DataVersion, origen importado, modo de vista y `ConversionState` con versión de origen/destino, similitud mínima, elecciones manuales y ediciones bloque a bloque) y `model.schem`, escrito con `SpongeSchematicWriter` v3 usando la paleta tal cual (sin conversión ni pérdidas: structure void, entidades de bloque, entidades, origen y posición en el mundo). El `.schem` va sin recomprimir dentro del ZIP. Guardado en `.tmp` + reemplazo, con copia `.bak` de la versión anterior.
+- **`ProjectFile` (.ssproj):** Además de `model.schem`: `history.nbt` (deshacer/rehacer), `conversion_entities.nbt` (entidades corregidas en la vista convertida) y `transforms/N.schem` (la construcción antes de cada una de las 5 últimas transformaciones, con sus nombres en `project.json`). ZIP con `project.json` (`ProjectInfo`: formato, versión de la app, archivo de origen, DataVersion, origen importado, modo de vista y `ConversionState` con versión de origen/destino, similitud mínima, elecciones manuales y ediciones bloque a bloque) y `model.schem`, escrito con `SpongeSchematicWriter` v3 usando la paleta tal cual (sin conversión ni pérdidas: structure void, entidades de bloque, entidades, origen y posición en el mundo). El `.schem` va sin recomprimir dentro del ZIP. Guardado en `.tmp` + reemplazo, con copia `.bak` de la versión anterior.
 - **Abrir:** se lee el modelo con el lector Sponge y se restauran los metadatos desde `project.json` (DataVersion 0 y la pista de versión legacy incluidas). La conversión se rehace con `VersionConversion.Run` cuando la base de datos está lista y se reaplican las elecciones manuales y `SetBlockOverride` antes de un único `Rebuild`. Si la versión de destino ya no está instalada, se avisa.
 - **Recuperación:** cada sesión crea `recovery/session_<pid>.lock`; un `DispatcherTimer` (120 s; `SCHEMATICSTUDIO_AUTOSAVE_SECONDS` para pruebas) guarda `autosave_<pid>.ssproj` si hubo cambios. Al salir normalmente se borran. Al arrancar, una copia cuyo proceso ya no existe es recuperable; los marcadores huérfanos sin copia se limpian.
 - **Cambios sin guardar:** `MarkDirty` en ediciones, transformaciones, cambios de origen y de conversión; título con «●»; al cerrar, Guardar / No guardar / Cancelar.

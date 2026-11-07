@@ -219,6 +219,21 @@ public sealed class VersionConversion
     /// </summary>
     public void SetBlockOverride(Int3 position, BlockState state) => _blockOverrides[position] = state;
 
+    private readonly Dictionary<Int3, BlockEntityData?> _entityOverrides = new();
+
+    /// <summary>Contenido de cofres, carteles… editado a mano en la construcción convertida (null = sin entidad en esa posición).</summary>
+    public IReadOnlyDictionary<Int3, BlockEntityData?> EntityOverrides => _entityOverrides;
+
+    /// <summary>
+    /// Como <see cref="SetBlockOverride(Int3, BlockState)"/>, guardando también la entidad de bloque que queda en esa
+    /// posición: así un cofre pegado o un cartel cambiado en la vista convertida no se pierde al regenerarla.
+    /// </summary>
+    public void SetBlockOverride(Int3 position, BlockState state, BlockEntityData? entity)
+    {
+        _blockOverrides[position] = state;
+        _entityOverrides[position] = entity is null ? null : entity with { Position = position };
+    }
+
     /// <summary>Regenera la construcción convertida a partir de las decisiones actuales.</summary>
     public void Rebuild()
     {
@@ -239,6 +254,11 @@ public sealed class VersionConversion
         }
         Converted = Original.WithPalette(replacements);
         foreach (var (p, state) in _blockOverrides) Converted.SetBlock(p.X, p.Y, p.Z, state);
+        if (_entityOverrides.Count > 0)
+        {
+            Converted.BlockEntities.RemoveAll(b => _entityOverrides.ContainsKey(b.Position));
+            foreach (var e in _entityOverrides.Values) if (e is not null) Converted.BlockEntities.Add(e);
+        }
         Converted.DataVersion = Target.DataVersion;
         Converted.VersionHint = Target.IsLegacy ? $"{Target.Id} (IDs numéricos legacy)" : null;
     }
