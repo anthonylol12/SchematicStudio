@@ -537,6 +537,10 @@ static int Showcase(string output)
     s.SetBlock(12, 1, 3, BlockState.Parse("oak_sign[rotation=0,waterlogged=false]"));
     s.SetBlock(12, 1, 5, BlockState.Parse("red_bed[facing=south,occupied=false,part=foot]"));
     s.SetBlock(12, 1, 6, BlockState.Parse("red_bed[facing=south,occupied=false,part=head]"));
+    s.SetBlock(16, 1, 3, BlockState.Parse("conduit[waterlogged=false]"));
+    s.SetBlock(16, 1, 6, BlockState.Parse("dragon_head[powered=false,rotation=0]"));
+    s.SetBlock(16, 1, 9, BlockState.Parse("copper_golem_statue[copper_golem_pose=standing,facing=south,waterlogged=false]"));
+    s.SetBlock(17, 1, 9, BlockState.Parse("oxidized_copper_golem_statue[copper_golem_pose=standing,facing=south,waterlogged=false]"));
     // Dibujos de estandartes (formato 1.20.5+) y fragmentos de vasija, guardados en la entidad de bloque.
     SchematicStudio.Core.Nbt.NbtCompound Pattern(string p, string c) => new() { ["pattern"] = new SchematicStudio.Core.Nbt.NbtString("minecraft:" + p), ["color"] = new SchematicStudio.Core.Nbt.NbtString(c) };
     void Patterns(int x, int y, int z, string id, params SchematicStudio.Core.Nbt.NbtCompound[] list) =>

@@ -18,7 +18,7 @@ public sealed partial class BlockModelLibrary
     public int AtlasVersion { get; private set; }
 
     private static readonly string[] EntityFolders =
-        ["entity/chest/", "entity/shulker/", "entity/skeleton/", "entity/zombie/", "entity/creeper/", "entity/piglin/", "entity/banner/", "entity/decorated_pot/"];
+        ["entity/chest/", "entity/shulker/", "entity/skeleton/", "entity/zombie/", "entity/creeper/", "entity/piglin/", "entity/banner/", "entity/decorated_pot/", "entity/conduit/base", "entity/copper_golem/copper_golem", "entity/enderdragon/dragon"];
 
     private static bool IsEntityTextureNeeded(string name) =>
         name == "entity/player/wide/steve" || EntityFolders.Any(f => name.StartsWith(f, StringComparison.Ordinal));
@@ -56,7 +56,7 @@ public sealed partial class BlockModelLibrary
         else if (HeadTexture(name) is { } head) Head(quads, state, name, head);
         else if (name.EndsWith("_banner", StringComparison.Ordinal)) Banner(quads, state, name, look?.Patterns);
         else if (name == "decorated_pot") DecoratedPot(quads, state, look?.Sherds);
-        else return null;
+        else if (!ExtraEntityModel(quads, state)) return null;
         return quads.Count == 0 ? null : new BakedModel { Quads = quads, Occludes = false, CullsSameBlock = false, BlockName = state.Name };
     }
 

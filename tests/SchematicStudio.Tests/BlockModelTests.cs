@@ -40,6 +40,8 @@ public class BlockModelTests
             Bin(t + "block/glass.png", Png(SKColors.White, holes: true));
             Bin(t + "block/water_still.png", Png(new SKColor(200, 200, 200, 180)));
             Bin(t + "entity/chest/normal.png", Png(SKColors.SaddleBrown));
+            Bin(t + "entity/conduit/base.png", Png(SKColors.Tan));
+            Bin(t + "entity/copper_golem/copper_golem.png", Png(SKColors.Coral));
             Bin(t + "entity/banner/banner_base.png", Png(SKColors.White));
             Bin(t + "entity/banner/base.png", Png(SKColors.White));
             Bin(t + "entity/banner/stripe_top.png", Png(SKColors.White, holes: true));
@@ -136,6 +138,12 @@ public class BlockModelTests
         Assert.Contains(south.Quads, q => q.Positions.All(p => p.Z == 1f));
         var east = lib.Get(B("chest[facing=east,type=single,waterlogged=false]"))!;
         Assert.Contains(east.Quads, q => q.Positions.All(p => MathF.Abs(p.X - 1f) < 1e-4f));
+        // Conducto: carcasa de 6×6×6 centrada; estatua de gólem: 9 piezas (54 caras), con su textura según la oxidación.
+        var conduit = lib.Get(B("conduit[waterlogged=false]"))!;
+        Assert.Equal(6, conduit.Quads.Count);
+        Assert.All(conduit.Quads, q => Assert.All(q.Positions, p => Assert.InRange(p.X, 5 / 16f - 1e-4f, 11 / 16f + 1e-4f)));
+        Assert.Equal(54, lib.Get(B("copper_golem_statue[copper_golem_pose=standing,facing=south,waterlogged=false]"))!.Quads.Count);
+        Assert.Null(lib.Get(B("oxidized_copper_golem_statue[copper_golem_pose=standing,facing=south,waterlogged=false]"))); // sin su textura
         var left = lib.Get(B("chest[facing=south,type=left,waterlogged=false]"))!;
         Assert.Contains(left.Quads, q => q.Positions.Any(p => p.X < 0.01f) && q.Normal == Face.Up); // se une con su pareja
     }
