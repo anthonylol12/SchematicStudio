@@ -1,0 +1,19 @@
+﻿SCHEMATIC STUDIO
+================
+
+Visor, editor y conversor de construcciones de Minecraft (.schem, .schematic, .litematic, .nbt).
+
+CÓMO USARLO
+- Versión portátil: haz doble clic en SchematicStudio.exe. No necesita instalar nada (incluye .NET).
+- Instalación (opcional): clic derecho en Instalar.ps1 → «Ejecutar con PowerShell». Lo copia a
+  %LOCALAPPDATA%\Programs\SchematicStudio y crea un acceso en el menú Inicio. No pide administrador.
+  Para quitarlo: ejecuta  powershell -File Instalar.ps1 -Desinstalar
+
+REQUISITOS
+- Windows 10 u 11 de 64 bits, con una tarjeta gráfica compatible con Direct3D 11.
+- Para convertir a versiones modernas, colores y texturas reales: tener esas versiones de Minecraft
+  instaladas con el launcher oficial o CurseForge. Se leen en solo lectura; no se copia ningún recurso del juego.
+
+DATOS
+- Ajustes, reglas de sustitución, catálogo de bloques y copias de recuperación: %APPDATA%\SchematicStudio
+- Los archivos originales nunca se modifican.
