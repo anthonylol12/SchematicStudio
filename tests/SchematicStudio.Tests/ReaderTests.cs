@@ -239,7 +239,7 @@ public class ReaderTests
         Assert.Equal(SchematicFormat.McEdit, s.SourceFormat);
         Assert.Equal("minecraft:granite", s.GetBlock(0, 0, 0).Name);
         Assert.Equal("minecraft:orange_wool", s.GetBlock(1, 0, 0).Name);
-        Assert.Equal("minecraft:oak_stairs[facing=east,half=bottom]", s.GetBlock(2, 0, 0).ToString());
+        Assert.Equal("minecraft:oak_stairs[facing=east,half=bottom,shape=straight]", s.GetBlock(2, 0, 0).ToString()); // forma calculada con los vecinos
         Assert.Equal("schematicstudio:legacy_300_0", s.GetBlock(3, 0, 0).Name);
         Assert.Contains(result.Warnings, w => w.Contains("300:0"));
     }

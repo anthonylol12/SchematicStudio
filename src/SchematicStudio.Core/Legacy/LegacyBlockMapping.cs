@@ -121,6 +121,9 @@ public static class LegacyBlockMapping
         [186] = "dark_oak_fence_gate", [187] = "acacia_fence_gate",
     };
 
+    private static readonly string[] RailShapes =
+        ["north_south", "east_west", "ascending_east", "ascending_west", "ascending_north", "ascending_south", "south_east", "south_west", "north_west", "north_east"];
+
     private static BlockState Create(int id, int data)
     {
         if (Stairs.TryGetValue(id, out var stair))
@@ -150,6 +153,12 @@ public static class LegacyBlockMapping
 
         switch (id)
         {
+            // Raíles: la forma va en data (0–9; en los de energía/detector/activador 0–5 y el bit 8 = activo).
+            case 66 when data <= 9:
+                return S("rail", ("shape", RailShapes[data]));
+            case 27 or 28 or 157 when (data & 7) <= 5:
+                return S(id == 27 ? "powered_rail" : id == 28 ? "detector_rail" : "activator_rail",
+                    ("powered", (data & 8) != 0 ? "true" : "false"), ("shape", RailShapes[data & 7]));
             case 26:
                 return S("red_bed", ("facing", Horizontal[data & 3]), ("part", (data & 8) != 0 ? "head" : "foot"));
             case 86: return S("carved_pumpkin", ("facing", Horizontal[data & 3]));

@@ -35,7 +35,7 @@ src/
 tools/
   SchematicStudio.Cli             Herramienta de línea de comandos (pruebas y diagnóstico)
 tests/
-  SchematicStudio.Tests           182 pruebas
+  SchematicStudio.Tests           186 pruebas
 ```
 
 Bloques dibujados como entidad (`EntityBlocks.cs`): cofres, cajas de shulker, cabezas, estandartes y vasijas se reconstruyen con cajas y el desplegado estándar de las texturas de entidad (cada zona se copia a una tesela propia; las del cofre, modelo con Y hacia arriba, se invierten en vertical). Los dibujos de los estandartes (`patterns` desde 1.20.5 o `Patterns` con códigos antiguos) y los fragmentos de las vasijas (`sherds`) se leen de la entidad de bloque: `GetWithData` crea un modelo por combinación (teselas compuestas: base teñida + capas teñidas superpuestas por transparencia) y el mallador lo usa en esa posición (`ResolvePositionModels`). Carteles y camas tienen modelo de bloque desde 26.x. Pendiente: conducto, estatuas de gólem de cobre y cabeza de dragón.
@@ -115,6 +115,7 @@ Detalles de cada formato:
     - `Metadata` completo (EnclosingSize, TotalBlocks…);
     - `Version` 6 desde DataVersion 3837 (1.20.5), si no 5.
   - `StructureNbtWriter`: `size`, `palette`, `blocks[{state, pos, nbt}]`, `entities[{pos, blockPos, nbt}]`; las posiciones vacías no se escriben y el aire es opcional.
+- **`LegacyShapes`** (al importar `.schematic`): 1.12 no guarda las propiedades que dependen de los vecinos; se calculan como en el juego: conexiones de vallas (madera con madera, ladrillo del Nether aparte, puertas de valla en línea, bloques con cara completa incluidos cristal, hojas y hielo), paneles y barrotes, muros (con poste salvo en tramos rectos), redstone (lado, subida a bloques y bajada; un solo lado se prolonga en línea), forma de escaleras (algoritmo de `StairBlock`) y cofres dobles (pareja en sentido horario = «left»). Se calculan sobre los estados originales y se escriben al final. Los raíles toman su forma del `data` legacy. Comprobado con `cli shapecheck`.
 - **`LegacyBlockReverseMapping`:** inversa exacta de `LegacyBlockMapping`; una prueba recorre todos los id:data vanilla.
   - Para estados modernos con propiedades nuevas, elige la variante legacy cuyas propiedades estén todas presentes y coincidan en mayor número.
   - Preferencias: agua y lava quietas, hojas que no se descomponen y antorcha con data 5.

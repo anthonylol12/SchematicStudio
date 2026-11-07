@@ -27,6 +27,7 @@ return args[0] switch
     "dumpnbt" when args.Length >= 2 => DumpNbt(args[1]),
     "compare" when args.Length >= 3 => CompareFiles(args[1], args[2]),
     "models" => ModelsReport(args[1..]),
+    "shapecheck" when args.Length >= 3 => ShapeCheck(args[1], args[2]),
     "showcase" when args.Length >= 2 => Showcase(args[1]),
     "validate" when args.Length >= 2 => Validate(args[1..]),
     "transform" when args.Length >= 3 => Transform(args[1..]),
@@ -562,5 +563,43 @@ static int Showcase(string output)
     }, db);
     var result = SchematicStudio.FormatConverter.SchematicExporter.Export(plan, output);
     Console.WriteLine($"{Path.GetFileName(result.Path)} · {(result.Verified ? "VERIFICADO" : "DIFERENCIAS")}");
+    return 0;
+}
+
+// shapecheck <esperado> <leído>: en vallas, paneles, muros, redstone, escaleras y cofres con el mismo nombre,
+// cuántas propiedades que dependen de los vecinos coinciden (para comprobar el cálculo de las formas legacy).
+static int ShapeCheck(string expectedPath, string actualPath)
+{
+    var importer = new SchematicImporter();
+    var e = importer.Import(expectedPath).Schematic;
+    var a = importer.Import(actualPath).Schematic;
+    string[] keys = ["north", "east", "south", "west", "up", "shape", "type"];
+    bool Interesting(string n) => n.EndsWith("_fence") || n.EndsWith("glass_pane") || n == "minecraft:iron_bars" || (n.EndsWith("_wall") && !n.Contains("sign") && !n.Contains("banner") && !n.Contains("torch"))
+        || n == "minecraft:redstone_wire" || n.EndsWith("_stairs") || n is "minecraft:chest" or "minecraft:trapped_chest";
+    var stats = new SortedDictionary<string, (long Ok, long Total)>();
+    var examples = new Dictionary<string, long>();
+    int shown = 0;
+    for (int y = 0; y < e.Height; y++)
+    for (int z = 0; z < e.Length; z++)
+    for (int x = 0; x < e.Width; x++)
+    {
+        var x1 = e.GetBlock(x, y, z);
+        if (!Interesting(x1.Name)) continue;
+        var y1 = a.GetBlock(x, y, z);
+        if (y1.Name != x1.Name) continue;
+        var family = x1.Name.EndsWith("_stairs") ? "escaleras" : x1.Name.EndsWith("_fence") ? "vallas" : x1.Name.Contains("pane") || x1.Name.EndsWith("bars") ? "paneles" : x1.Name.EndsWith("_wall") ? "muros" : x1.Name.EndsWith("wire") ? "redstone" : "cofres";
+        bool ok = true;
+        foreach (var k in keys)
+        {
+            if (!x1.Properties.TryGetValue(k, out var ev)) continue;
+            var av = y1.Properties.GetValueOrDefault(k, "(falta)");
+            if (av != ev) { ok = false; var ex = $"{family} {k}: {ev} → {av}"; examples[ex] = examples.GetValueOrDefault(ex) + 1;
+                if (shown++ < 6 && k is "north" or "east" or "south" or "west") { var (dx, dz) = k switch { "north" => (0, -1), "south" => (0, 1), "east" => (1, 0), _ => (-1, 0) }; Console.WriteLine($"    ({x},{y},{z}) {x1.Path} {k}={ev}, vecino: {(e.Contains(x + dx, y, z + dz) ? e.GetBlock(x + dx, y, z + dz).ToString() : "fuera")}"); } }
+        }
+        var s = stats.GetValueOrDefault(family);
+        stats[family] = (s.Ok + (ok ? 1 : 0), s.Total + 1);
+    }
+    foreach (var (k, (ok, total)) in stats) Console.WriteLine($"  {k,-10} {ok,8:N0} de {total,8:N0} correctos ({100.0 * ok / Math.Max(1, total):0.0} %)");
+    foreach (var (k, v) in examples.OrderByDescending(kv => kv.Value).Take(14)) Console.WriteLine($"    {v,7:N0}  {k}");
     return 0;
 }

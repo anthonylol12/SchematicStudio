@@ -74,11 +74,13 @@ public sealed class McEditSchematicReader : ISchematicFormatReader
         }
 
         CombineTwoBlockHalves(schem);
+        int shaped = LegacyShapes.Apply(schem);
 
         if (unknown.Count > 0)
             ctx.Warn($"IDs legacy sin correspondencia conocida: {string.Join(", ", unknown.Keys.Take(20))}{(unknown.Count > 20 ? "…" : "")}.");
-        ctx.Warn("Formato legacy: se traducen orientaciones de escaleras, losas, troncos, puertas, camas, cofres, hornos, pistones y similares; " +
-                 "otras propiedades (raíles, cables de redstone, carteles de pie, vallas conectadas...) se cargan con valores por defecto.");
+        ctx.Warn("Formato legacy: se traducen orientaciones (escaleras, losas, troncos, puertas, camas, cofres, raíles, hornos, pistones…) y se calculan " +
+                 $"a partir de los vecinos las conexiones de vallas, paneles, muros y redstone, la forma de las escaleras y los cofres dobles ({shaped:N0} bloques), " +
+                 "como hace el juego. Algunos detalles que dependen del entorno (p. ej. muros altos) se aproximan.");
 
         // WorldEdit: esquina mínima = WEOrigin + WEOffset; el origen (WEOrigin) es el punto de pegado.
         if (root.TryGetInt("WEOffsetX") is int ox && root.TryGetInt("WEOffsetY") is int oy && root.TryGetInt("WEOffsetZ") is int oz)
