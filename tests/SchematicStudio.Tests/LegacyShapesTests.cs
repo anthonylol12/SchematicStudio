@@ -27,7 +27,7 @@ public class LegacyShapesTests
         s.SetBlock(1, 0, 1, B("oak_fence"));
         s.SetBlock(2, 0, 1, B("spruce_fence"));         // las vallas de madera se unen entre sí
         s.SetBlock(3, 0, 1, B("nether_brick_fence"));   // la de ladrillo del Nether, no
-        s.SetBlock(1, 0, 0, B("glass"));                // en 1.13+ vallas no se unen a… el cristal no es «sólido» aquí
+        s.SetBlock(1, 0, 0, B("glass"));                // desde 1.13 las vallas también se unen al cristal
         s.SetBlock(1, 1, 1, B("glass_pane"));
         s.SetBlock(2, 1, 1, B("iron_bars"));
         s.SetBlock(0, 2, 2, B("cobblestone_wall"));
@@ -38,7 +38,8 @@ public class LegacyShapesTests
         var fence = s.GetBlock(1, 0, 1);
         Assert.Equal("true", fence.Properties["west"]);   // piedra
         Assert.Equal("true", fence.Properties["east"]);   // valla de abeto
-        Assert.Equal("false", fence.Properties["north"]);
+        Assert.Equal("true", fence.Properties["north"]);  // cristal
+        Assert.Equal("false", fence.Properties["south"]); // aire
         Assert.Equal("false", s.GetBlock(2, 0, 1).Properties["east"]); // no con la del Nether
         Assert.Equal("true", s.GetBlock(1, 1, 1).Properties["east"]);  // panel con barrotes
         var wall = s.GetBlock(1, 2, 2);
