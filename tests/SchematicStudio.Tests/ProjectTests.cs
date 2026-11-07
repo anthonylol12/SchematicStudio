@@ -1,0 +1,111 @@
+using SchematicStudio.Core.Model;
+using SchematicStudio.Core.Nbt;
+using SchematicStudio.ProjectManager;
+
+namespace SchematicStudio.Tests;
+
+public class ProjectTests
+{
+    private static string TempPath() =>
+        Path.Combine(Path.GetTempPath(), "SchematicStudioTests", "proj_" + Guid.NewGuid().ToString("N") + ProjectFile.Extension);
+
+    private static Schematic Sample(int dataVersion)
+    {
+        var s = new Schematic(5, 4, 3)
+        {
+            Origin = new Int3(2, -1, 1), WorldOrigin = new Int3(-100, 70, 250), DataVersion = dataVersion,
+            VersionHint = dataVersion == 0 ? "1.12.2 (IDs numéricos legacy)" : null,
+            SourceFormat = SchematicFormat.McEdit, SourcePath = @"C:\x\casa.schematic", Name = "casa", Author = "yo",
+        };
+        s.SetBlock(0, 0, 0, BlockState.Parse("stone"));
+        s.SetBlock(4, 3, 2, BlockState.Parse("oak_stairs[facing=east,half=top,shape=outer_left,waterlogged=false]"));
+        s.SetBlock(1, 1, 1, BlockState.Parse("structure_void"));
+        s.SetBlock(2, 0, 2, BlockState.Parse("chest[facing=north,type=single,waterlogged=false]"));
+        s.BlockEntities.Add(new BlockEntityData(new Int3(2, 0, 2), "minecraft:chest", new NbtCompound { ["CustomName"] = new NbtString("\"Tesoro\"") }));
+        s.Entities.Add(new EntityData(new Double3(1.5, 1, 0.5), "minecraft:armor_stand", new NbtCompound { ["Invisible"] = new NbtByte(1) }));
+        return s;
+    }
+
+    [Theory]
+    [InlineData(5023)]
+    [InlineData(3465)]
+    [InlineData(0)]
+    public void Project_RoundTripsModelAndInfo(int dataVersion)
+    {
+        var s = Sample(dataVersion);
+        var info = new ProjectInfo
+        {
+            SourcePath = s.SourcePath, SourceFormat = s.SourceFormat, DataVersion = s.DataVersion, VersionHint = s.VersionHint,
+            Name = s.Name, Author = s.Author, ImportedOrigin = [0, 0, 0], DisplayMode = 1,
+            Conversion = new ConversionState
+            {
+                SourceVersion = "26.3", TargetVersion = "1.12.2", MinSimilarity = 0.55,
+                ManualChoices = [new ManualChoice("minecraft:cherry_planks", "minecraft:red_wool")],
+                BlockOverrides = [new BlockOverrideData(1, 2, 0, "minecraft:gold_block")],
+            },
+        };
+        var path = TempPath();
+        ProjectFile.Save(path, s, info);
+        ProjectFile.Save(path, s, info); // segunda vez: deja la anterior como .bak
+        Assert.True(File.Exists(path + ".bak"));
+        Assert.False(File.Exists(path + ".tmp"));
+
+        var (m, i) = ProjectFile.Load(path);
+        Assert.Equal((5, 4, 3), (m.Width, m.Height, m.Length));
+        for (int y = 0; y < 4; y++)
+        for (int z = 0; z < 3; z++)
+        for (int x = 0; x < 5; x++)
+            Assert.Equal(s.GetBlock(x, y, z), m.GetBlock(x, y, z));
+        Assert.Equal(s.Origin, m.Origin);
+        Assert.Equal(s.WorldOrigin, m.WorldOrigin);
+        Assert.Equal(dataVersion, m.DataVersion);
+        Assert.Equal(s.VersionHint, m.VersionHint);
+        Assert.Equal(SchematicFormat.McEdit, m.SourceFormat);
+        Assert.Equal("casa", m.Name);
+        var be = Assert.Single(m.BlockEntities);
+        Assert.Equal(new Int3(2, 0, 2), be.Position);
+        Assert.True(be.Data.Contains("CustomName"));
+        Assert.Equal(new Double3(1.5, 1, 0.5), Assert.Single(m.Entities).Position);
+
+        Assert.Equal(1, i.DisplayMode);
+        Assert.Equal("1.12.2", i.Conversion!.TargetVersion);
+        Assert.Equal(0.55, i.Conversion.MinSimilarity);
+        Assert.Equal("minecraft:red_wool", Assert.Single(i.Conversion.ManualChoices).Replacement);
+        Assert.Equal("minecraft:gold_block", Assert.Single(i.Conversion.BlockOverrides).State);
+    }
+
+    [Fact]
+    public void Validator_ReportsUnknownBlocksAndBadEntities()
+    {
+        var v = new VersionDatabase.GameVersion
+        {
+            Id = "1.20.1", DataVersion = 3465, IsLegacy = false, Source = "test",
+            Blocks = new HashSet<string> { "minecraft:stone", "minecraft:chest" },
+        };
+        var db = new VersionDatabase.BlockDatabase([v], new Dictionary<string, VersionDatabase.BlockVisual>(), null);
+        var s = new Schematic(3, 2, 3) { DataVersion = 3465, SourceFormat = SchematicFormat.SpongeV2 };
+        s.SetBlock(0, 0, 0, BlockState.Parse("stone"));
+        s.SetBlock(1, 0, 0, BlockState.Parse("cherry_planks"));
+        s.SetBlock(2, 0, 0, BlockState.Parse("chest[facing=north,type=single,waterlogged=false]"));
+        s.BlockEntities.Add(new BlockEntityData(new Int3(2, 0, 0), "minecraft:chest", new NbtCompound()));
+        s.BlockEntities.Add(new BlockEntityData(new Int3(9, 0, 0), "minecraft:chest", new NbtCompound()));
+        s.BlockEntities.Add(new BlockEntityData(new Int3(1, 1, 1), "minecraft:sign", new NbtCompound()));
+        var imported = new SchematicReader.ImportResult(s, Core.Analysis.SchematicAnalyzer.Analyze(s), [], NbtCompression.GZip, 1, TimeSpan.Zero);
+
+        var report = FormatConverter.SchematicValidator.Validate(imported, db, "x.schem");
+        Assert.False(report.IsValid);
+        Assert.Contains(report.Errors, e => e.Contains("cherry_planks") && e.Contains("1.20.1"));
+        Assert.Contains(report.Errors, e => e.Contains("fuera de la construcción"));
+        Assert.Contains(report.Warnings, w => w.Contains("sobre aire"));
+        Assert.DoesNotContain(report.Errors, e => e.Contains("minecraft:stone"));
+    }
+
+    [Fact]
+    public void Load_RejectsNonProjects()
+    {
+        var path = TempPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "no es un zip");
+        Assert.ThrowsAny<Exception>(() => ProjectFile.Load(path));
+    }
+}

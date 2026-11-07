@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>SchematicStudio.VersionDatabase</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Misma versión que usa Avalonia 11.3 internamente, para no cargar dos SkiaSharp distintos. -->
+    <PackageReference Include="SkiaSharp" Version="2.88.9" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="2.88.9" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SchematicStudio.Core\SchematicStudio.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SchematicStudio.Tests" />
+  </ItemGroup>
+</Project>

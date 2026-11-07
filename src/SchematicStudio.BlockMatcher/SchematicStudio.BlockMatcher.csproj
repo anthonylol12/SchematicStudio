@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>SchematicStudio.BlockMatcher</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SchematicStudio.Core\SchematicStudio.Core.csproj" />
+    <ProjectReference Include="..\SchematicStudio.VersionDatabase\SchematicStudio.VersionDatabase.csproj" />
+  </ItemGroup>
+</Project>

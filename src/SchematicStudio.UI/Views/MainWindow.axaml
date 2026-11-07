@@ -1,0 +1,604 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="using:SchematicStudio.UI.ViewModels"
+        xmlns:r="using:SchematicStudio.Renderer3D"
+        mc:Ignorable="d" d:DesignWidth="1400" d:DesignHeight="860"
+        x:Class="SchematicStudio.UI.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="{Binding Title}"
+        Width="1440" Height="880" MinWidth="960" MinHeight="600"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource AppBackground}">
+
+  <DockPanel>
+    <!-- ===================== BARRA DE MENÚ ===================== -->
+    <Menu DockPanel.Dock="Top" Background="{StaticResource PanelHeader}" Padding="4,0">
+      <MenuItem Header="_Archivo">
+        <MenuItem Header="_Abrir construcción…" Command="{Binding OpenFileCommand}" InputGesture="Ctrl+O" />
+        <MenuItem x:Name="RecentMenu" Header="Abrir _reciente" />
+        <MenuItem Header="Elegir carpeta del explorador…" Command="{Binding ChooseExplorerFolderCommand}" />
+        <Separator />
+        <MenuItem Header="_Guardar proyecto" Command="{Binding SaveProjectCommand}" IsEnabled="{Binding HasSchematic}" InputGesture="Ctrl+S" />
+        <MenuItem Header="Guardar proyecto _como…" Command="{Binding SaveProjectAsCommand}" IsEnabled="{Binding HasSchematic}" InputGesture="Ctrl+Shift+S" />
+        <MenuItem Header="_Exportar… (.schem, .schematic, .litematic, .nbt)" Command="{Binding ExportCommand}" IsEnabled="{Binding CanExport}" InputGesture="Ctrl+E" />
+        <Separator />
+        <MenuItem Header="_Salir" Click="OnExit" />
+      </MenuItem>
+      <MenuItem Header="_Editar">
+        <MenuItem Header="Deshacer" Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" InputGesture="Ctrl+Z" />
+        <MenuItem Header="Rehacer" Command="{Binding RedoCommand}" IsEnabled="{Binding CanRedo}" InputGesture="Ctrl+Y" />
+        <Separator />
+        <MenuItem Header="Seleccionar todo" Command="{Binding SelectAllCommand}" InputGesture="Ctrl+A" />
+        <MenuItem Header="Seleccionar todos los del mismo tipo" Command="{Binding SelectSameTypeAsPrimaryCommand}" IsEnabled="{Binding HasBlockSelection}" />
+        <MenuItem Header="Quitar selección" Command="{Binding ClearBlockSelectionCommand}" InputGesture="Escape" />
+        <Separator />
+        <MenuItem Header="Reemplazar por el pincel" Command="{Binding ReplaceSelectionCommand}" IsEnabled="{Binding HasBlockSelection}" InputGesture="Ctrl+R" />
+        <MenuItem Header="Borrar" Command="{Binding DeleteSelectionCommand}" IsEnabled="{Binding HasBlockSelection}" InputGesture="Delete" />
+        <MenuItem Header="Copiar" Command="{Binding CopySelectionCommand}" IsEnabled="{Binding HasBlockSelection}" InputGesture="Ctrl+C" />
+        <MenuItem Header="Pegar junto al bloque seleccionado" Command="{Binding PasteCommand}" IsEnabled="{Binding HasClipboard}" InputGesture="Ctrl+V" />
+        <MenuItem Header="Duplicar sección" IsEnabled="{Binding HasBlockSelection}">
+          <MenuItem Header="Hacia X+ (este)" Command="{Binding DuplicateCommand}" CommandParameter="X+" InputGesture="Ctrl+D" />
+          <MenuItem Header="Hacia X− (oeste)" Command="{Binding DuplicateCommand}" CommandParameter="X-" />
+          <MenuItem Header="Hacia arriba (Y+)" Command="{Binding DuplicateCommand}" CommandParameter="Y+" />
+          <MenuItem Header="Hacia abajo (Y−)" Command="{Binding DuplicateCommand}" CommandParameter="Y-" />
+          <MenuItem Header="Hacia Z+ (sur)" Command="{Binding DuplicateCommand}" CommandParameter="Z+" />
+          <MenuItem Header="Hacia Z− (norte)" Command="{Binding DuplicateCommand}" CommandParameter="Z-" />
+        </MenuItem>
+        <Separator />
+        <MenuItem Header="Ocultar selección" Command="{Binding HideSelectionCommand}" IsEnabled="{Binding HasBlockSelection}" InputGesture="Ctrl+H" />
+        <MenuItem Header="Mostrar todo" Command="{Binding ShowAllBlocksCommand}" InputGesture="Ctrl+Shift+H" />
+        <MenuItem Header="Usar el bloque seleccionado como pincel" Command="{Binding UseSelectedAsBrushCommand}" IsEnabled="{Binding HasBlockSelection}" />
+      </MenuItem>
+      <MenuItem Header="_Proyecto">
+        <MenuItem Header="Nuevo proyecto (abre una construcción)" Command="{Binding OpenFileCommand}" />
+        <MenuItem Header="Abrir proyecto .ssproj…" Command="{Binding OpenProjectCommand}" />
+        <MenuItem Header="Recuperar trabajo no guardado…" Command="{Binding RecoverCommand}" />
+      </MenuItem>
+      <MenuItem Header="_Conversión">
+        <MenuItem Header="Convertir a la versión de destino" Command="{Binding ConvertCommand}" IsEnabled="{Binding CanConvert}" InputGesture="Ctrl+K" />
+        <Separator />
+        <MenuItem Header="Ver original" Click="OnDisplayMode" Tag="0" />
+        <MenuItem Header="Ver convertido" Click="OnDisplayMode" Tag="1" IsEnabled="{Binding HasConversion}" />
+        <MenuItem Header="Ver comparación" Click="OnDisplayMode" Tag="2" IsEnabled="{Binding HasConversion}" />
+        <Separator />
+        <MenuItem Header="Reglas de sustitución">
+          <MenuItem Header="Exportar reglas…" Command="{Binding ExportRulesCommand}" />
+          <MenuItem Header="Importar reglas…" Command="{Binding ImportRulesCommand}" />
+          <MenuItem Header="Borrar todas las reglas" Command="{Binding ClearRulesCommand}" />
+        </MenuItem>
+        <Separator />
+        <MenuItem Header="Convertir formato de archivo / exportar…" Command="{Binding ExportCommand}" IsEnabled="{Binding CanExport}" />
+      </MenuItem>
+      <MenuItem Header="_Vista">
+        <MenuItem Header="Frontal (sur)" Tag="Front" Click="OnViewPreset" InputGesture="1" />
+        <MenuItem Header="Trasera (norte)" Tag="Back" Click="OnViewPreset" InputGesture="Ctrl+1" />
+        <MenuItem Header="Lateral derecha (este)" Tag="Right" Click="OnViewPreset" InputGesture="3" />
+        <MenuItem Header="Lateral izquierda (oeste)" Tag="Left" Click="OnViewPreset" InputGesture="Ctrl+3" />
+        <MenuItem Header="Superior" Tag="Top" Click="OnViewPreset" InputGesture="7" />
+        <MenuItem Header="Inferior" Tag="Bottom" Click="OnViewPreset" InputGesture="Ctrl+7" />
+        <MenuItem Header="Isométrica" Tag="Isometric" Click="OnViewPreset" InputGesture="5" />
+        <Separator />
+        <MenuItem Header="Centrar modelo" Click="OnFrame" InputGesture="F" />
+        <MenuItem Header="Restablecer cámara" Click="OnResetCamera" />
+        <Separator />
+        <MenuItem x:Name="MenuGrid" Header="Cuadrícula" ToggleType="CheckBox" Click="OnToggleGrid" />
+        <MenuItem x:Name="MenuAxes" Header="Ejes X / Y / Z" ToggleType="CheckBox" Click="OnToggleAxes" />
+        <MenuItem x:Name="MenuBounds" Header="Contorno y dimensiones" ToggleType="CheckBox" Click="OnToggleBounds" />
+        <Separator />
+        <MenuItem x:Name="MenuLeft" Header="Panel izquierdo" ToggleType="CheckBox" IsChecked="True" Click="OnTogglePanel" Tag="Left" />
+        <MenuItem x:Name="MenuRight" Header="Panel derecho" ToggleType="CheckBox" IsChecked="True" Click="OnTogglePanel" Tag="Right" />
+        <MenuItem x:Name="MenuBottom" Header="Panel inferior" ToggleType="CheckBox" IsChecked="True" Click="OnTogglePanel" Tag="Bottom" />
+        <Separator />
+        <MenuItem Header="Modo Minecraft con texturas completas (pendiente)" IsEnabled="False" />
+      </MenuItem>
+      <MenuItem Header="_Herramientas">
+        <MenuItem Header="Validar archivo…" Command="{Binding ValidateFileCommand}" />
+      </MenuItem>
+      <MenuItem Header="C_onfiguración">
+        <MenuItem Header="Preferencias (pendiente)" IsEnabled="False" />
+      </MenuItem>
+      <MenuItem Header="A_yuda">
+        <MenuItem Header="Formatos compatibles" Command="{Binding ShowFormatsCommand}" />
+        <MenuItem Header="Controles del visor" Click="OnShowControls" />
+        <Separator />
+        <MenuItem Header="Acerca de Schematic Studio" Command="{Binding ShowAboutCommand}" />
+      </MenuItem>
+    </Menu>
+
+    <!-- ===================== BARRA DE HERRAMIENTAS ===================== -->
+    <Border DockPanel.Dock="Top" Background="{StaticResource PanelBackground}" BorderBrush="{StaticResource PanelBorder}" BorderThickness="0,0,0,1" Padding="6,4">
+      <StackPanel Orientation="Horizontal" Spacing="2">
+        <Button Classes="tool" Content="Abrir…" Command="{Binding OpenFileCommand}" ToolTip.Tip="Abrir construcción (Ctrl+O)" />
+        <Button Classes="tool" Content="Exportar…" Command="{Binding ExportCommand}" IsEnabled="{Binding CanExport}" ToolTip.Tip="Exportar a .schem, .schematic, .litematic o .nbt en cualquier versión (Ctrl+E)" />
+        <Rectangle Width="1" Margin="6,2" Fill="{StaticResource PanelBorder}" />
+        <TextBlock Text="Vista:" VerticalAlignment="Center" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="4,0" />
+        <Button Classes="tool" Content="Frontal" Tag="Front" Click="OnViewPreset" ToolTip.Tip="Vista frontal (1)" />
+        <Button Classes="tool" Content="Lateral" Tag="Right" Click="OnViewPreset" ToolTip.Tip="Vista lateral (3)" />
+        <Button Classes="tool" Content="Superior" Tag="Top" Click="OnViewPreset" ToolTip.Tip="Vista superior (7)" />
+        <Button Classes="tool" Content="Inferior" Tag="Bottom" Click="OnViewPreset" ToolTip.Tip="Vista inferior (Ctrl+7)" />
+        <Button Classes="tool" Content="Isométrica" Tag="Isometric" Click="OnViewPreset" ToolTip.Tip="Vista isométrica (5)" />
+        <Rectangle Width="1" Margin="6,2" Fill="{StaticResource PanelBorder}" />
+        <Button Classes="tool" Content="Centrar" Click="OnFrame" ToolTip.Tip="Centrar modelo (F)" />
+        <Button Classes="tool" Content="Restablecer" Click="OnResetCamera" ToolTip.Tip="Restablecer cámara" />
+        <Rectangle Width="1" Margin="6,2" Fill="{StaticResource PanelBorder}" />
+        <ToggleButton x:Name="ToggleGrid" Classes="tool" Content="Cuadrícula" Click="OnToggleGrid" />
+        <ToggleButton x:Name="ToggleAxes" Classes="tool" Content="Ejes" Click="OnToggleAxes" />
+        <ToggleButton x:Name="ToggleBounds" Classes="tool" Content="Contorno" Click="OnToggleBounds" />
+        <Rectangle Width="1" Margin="6,2" Fill="{StaticResource PanelBorder}" />
+        <TextBlock Text="Mostrar:" VerticalAlignment="Center" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="4,0" />
+        <ComboBox SelectedIndex="{Binding DisplayModeIndex}" FontSize="12" MinWidth="150" VerticalAlignment="Center">
+          <ComboBoxItem Content="Original" />
+          <ComboBoxItem Content="Convertido" IsEnabled="{Binding HasConversion}" />
+          <ComboBoxItem Content="Comparación" IsEnabled="{Binding HasConversion}" />
+        </ComboBox>
+      </StackPanel>
+    </Border>
+    <Border DockPanel.Dock="Top" Background="{StaticResource PanelBackground}" BorderBrush="{StaticResource PanelBorder}" BorderThickness="0,0,0,1" Padding="6,3" IsVisible="{Binding HasSchematic}">
+      <StackPanel Orientation="Horizontal" Spacing="2">
+        <TextBlock Text="Editar:" VerticalAlignment="Center" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="4,0" />
+        <Button Classes="tool" Content="↶ Deshacer" Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" ToolTip.Tip="Deshacer (Ctrl+Z)" />
+        <Button Classes="tool" Content="↷ Rehacer" Command="{Binding RedoCommand}" IsEnabled="{Binding CanRedo}" ToolTip.Tip="Rehacer (Ctrl+Y)" />
+        <Rectangle Width="1" Margin="6,2" Fill="{StaticResource PanelBorder}" />
+        <Button Classes="tool" Content="Reemplazar" Command="{Binding ReplaceSelectionCommand}" IsEnabled="{Binding HasBlockSelection}" ToolTip.Tip="Reemplazar la selección por el pincel (Ctrl+R)" />
+        <Button Classes="tool" Content="Borrar" Command="{Binding DeleteSelectionCommand}" IsEnabled="{Binding HasBlockSelection}" ToolTip.Tip="Borrar la selección (Supr)" />
+        <Button Classes="tool" Content="Copiar" Command="{Binding CopySelectionCommand}" IsEnabled="{Binding HasBlockSelection}" ToolTip.Tip="Copiar (Ctrl+C)" />
+        <Button Classes="tool" Content="Pegar" Command="{Binding PasteCommand}" IsEnabled="{Binding HasClipboard}" ToolTip.Tip="Pegar junto a la cara del bloque en que hiciste clic (Ctrl+V)" />
+        <Button Classes="tool" Content="Duplicar ▾" IsEnabled="{Binding HasBlockSelection}" ToolTip.Tip="Duplicar la selección justo al lado (Ctrl+D = hacia X+)">
+          <Button.Flyout>
+            <MenuFlyout>
+              <MenuItem Header="Hacia X+ (este)" Command="{Binding DuplicateCommand}" CommandParameter="X+" />
+              <MenuItem Header="Hacia X− (oeste)" Command="{Binding DuplicateCommand}" CommandParameter="X-" />
+              <MenuItem Header="Hacia arriba (Y+)" Command="{Binding DuplicateCommand}" CommandParameter="Y+" />
+              <MenuItem Header="Hacia abajo (Y−)" Command="{Binding DuplicateCommand}" CommandParameter="Y-" />
+              <MenuItem Header="Hacia Z+ (sur)" Command="{Binding DuplicateCommand}" CommandParameter="Z+" />
+              <MenuItem Header="Hacia Z− (norte)" Command="{Binding DuplicateCommand}" CommandParameter="Z-" />
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
+        <Rectangle Width="1" Margin="6,2" Fill="{StaticResource PanelBorder}" />
+        <Button Classes="tool" Content="Ocultar" Command="{Binding HideSelectionCommand}" IsEnabled="{Binding HasBlockSelection}" ToolTip.Tip="Ocultar la selección en el visor, sin borrarla (Ctrl+H)" />
+        <Button Classes="tool" Content="Mostrar todo" Command="{Binding ShowAllBlocksCommand}" ToolTip.Tip="Mostrar los bloques ocultos (Ctrl+Shift+H)" />
+        <Rectangle Width="1" Margin="6,2" Fill="{StaticResource PanelBorder}" />
+        <TextBlock Text="{Binding BrushText}" VerticalAlignment="Center" FontSize="12" Margin="6,0" />
+        <TextBlock Text="Clic: elegir · Ctrl+clic: añadir/quitar · Mayús+clic: mismo tipo · Alt+clic ×2: región" VerticalAlignment="Center" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="12,0,0,0" />
+      </StackPanel>
+    </Border>
+
+    <!-- ===================== BARRA DE ESTADO ===================== -->
+    <Border DockPanel.Dock="Bottom" Background="{StaticResource PanelHeader}" BorderBrush="{StaticResource PanelBorder}" BorderThickness="0,1,0,0" Padding="10,3">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+        <TextBlock Grid.Column="0" Text="{Binding StatusText}" FontSize="12" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <TextBlock Grid.Column="1" Text="{Binding HoverText}" FontSize="12" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" Margin="12,0" FontFamily="Consolas,monospace" />
+        <ProgressBar Grid.Column="2" Width="180" Height="6" MinHeight="6" Value="{Binding ProgressValue}" IsVisible="{Binding IsBusy}" VerticalAlignment="Center" Margin="8,0" />
+        <Button Grid.Column="3" Content="Cancelar" Command="{Binding CancelLoadCommand}" IsVisible="{Binding IsBusy}" Padding="8,2" FontSize="11" />
+      </Grid>
+    </Border>
+
+    <!-- ===================== ÁREA PRINCIPAL ===================== -->
+    <Grid x:Name="RootGrid" RowDefinitions="*,4,200">
+      <Grid x:Name="MainGrid" Grid.Row="0" ColumnDefinitions="340,4,*,4,310">
+
+        <!-- ========== PANEL IZQUIERDO ========== -->
+        <Border x:Name="LeftPanel" Grid.Column="0" Classes="panel" BorderThickness="0,0,1,0">
+          <TabControl>
+            <TabItem Header="Explorador">
+              <DockPanel Margin="8">
+                <StackPanel DockPanel.Dock="Top" Spacing="6">
+                  <TextBlock Text="{Binding ExplorerFolder, FallbackValue='Ninguna carpeta seleccionada'}" FontSize="11" Foreground="{StaticResource TextSecondary}" TextTrimming="PathSegmentEllipsis" />
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button Content="Elegir carpeta…" Command="{Binding ChooseExplorerFolderCommand}" FontSize="12" Padding="8,3" />
+                    <Button Content="Actualizar" Command="{Binding RefreshExplorerCommand}" FontSize="12" Padding="8,3" />
+                  </StackPanel>
+                </StackPanel>
+                <ListBox x:Name="ExplorerList" ItemsSource="{Binding ExplorerFiles}" Margin="0,8,0,0" Background="Transparent" DoubleTapped="OnExplorerDoubleTapped">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ExplorerItem">
+                      <Grid ColumnDefinitions="*,Auto" ToolTip.Tip="{Binding Path}">
+                        <TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="1" Text="{Binding SizeText}" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="8,0,0,0" />
+                      </Grid>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </DockPanel>
+            </TabItem>
+
+            <TabItem Header="Recientes">
+              <DockPanel Margin="8">
+                <Button DockPanel.Dock="Bottom" Content="Vaciar lista" Command="{Binding ClearRecentCommand}" FontSize="12" Padding="8,3" Margin="0,8,0,0" />
+                <ListBox x:Name="RecentList" ItemsSource="{Binding RecentFiles}" Background="Transparent" DoubleTapped="OnRecentDoubleTapped">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:RecentFileItem">
+                      <StackPanel ToolTip.Tip="{Binding Path}">
+                        <TextBlock Text="{Binding Name}" FontSize="12" />
+                        <TextBlock Text="{Binding Folder}" FontSize="10" Foreground="{StaticResource TextSecondary}" TextTrimming="PathSegmentEllipsis" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </DockPanel>
+            </TabItem>
+
+            <TabItem Header="Materiales">
+              <DockPanel Margin="8">
+                <StackPanel DockPanel.Dock="Top" Spacing="6">
+                  <TextBox Text="{Binding MaterialFilter}" Watermark="Buscar material…" FontSize="12" />
+                  <TextBlock Text="Casilla: mostrar/ocultar en el visor · Clic: localizar en el modelo" FontSize="10" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                </StackPanel>
+                <Button DockPanel.Dock="Bottom" Content="Mostrar todos" Command="{Binding ShowAllMaterialsCommand}" FontSize="12" Padding="8,3" Margin="0,8,0,0" />
+                <ListBox ItemsSource="{Binding Materials}" SelectedItem="{Binding SelectedMaterial}" Margin="0,8,0,0" Background="Transparent">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MaterialItemViewModel">
+                      <Grid ColumnDefinitions="Auto,Auto,*,Auto" ToolTip.Tip="{Binding Id}">
+                        <CheckBox IsChecked="{Binding IsVisible}" MinWidth="0" Padding="0" Margin="0,0,4,0" />
+                        <Border Grid.Column="1" Width="14" Height="14" CornerRadius="2" Background="{Binding Swatch}" BorderBrush="#40FFFFFF" BorderThickness="1" Margin="0,0,8,0" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Text="{Binding DisplayName}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="3" Text="{Binding CountText}" FontSize="11" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                      </Grid>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </DockPanel>
+            </TabItem>
+
+            <TabItem Header="Biblioteca">
+              <DockPanel Margin="8">
+                <StackPanel DockPanel.Dock="Top" Spacing="6">
+                  <Grid ColumnDefinitions="Auto,*">
+                    <TextBlock Classes="label" Text="Versión" VerticalAlignment="Center" />
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding GameVersions}" SelectedItem="{Binding LibraryVersion}" HorizontalAlignment="Stretch" FontSize="12" />
+                  </Grid>
+                  <TextBox Text="{Binding LibrarySearch}" Watermark="Buscar bloque…" FontSize="12" />
+                  <ComboBox ItemsSource="{Binding LibraryCategories}" SelectedIndex="{Binding LibraryCategoryIndex}" HorizontalAlignment="Stretch" FontSize="12" />
+                  <TextBlock Text="Elige un bloque para usarlo como pincel («Reemplazar»)." FontSize="10" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Bottom" Text="{Binding BrushText}" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" />
+                <ListBox ItemsSource="{Binding LibraryItems}" SelectedItem="{Binding Brush}" Margin="0,8,0,0" Background="Transparent">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:LibraryItemViewModel">
+                      <Grid ColumnDefinitions="Auto,*" ToolTip.Tip="{Binding Id}">
+                        <Border Width="16" Height="16" CornerRadius="2" Background="{Binding Swatch}" BorderBrush="#40FFFFFF" BorderThickness="1" Margin="0,0,8,0" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1">
+                          <TextBlock Text="{Binding DisplayName}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Text="{Binding Detail}" FontSize="10" Foreground="{StaticResource TextSecondary}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                      </Grid>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </DockPanel>
+            </TabItem>
+          </TabControl>
+        </Border>
+
+        <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
+
+        <!-- ========== PANEL CENTRAL: VISOR 3D ========== -->
+        <Grid Grid.Column="2">
+          <r:SchematicViewport x:Name="Viewport" />
+          <!-- Leyenda del modo comparación -->
+          <Border IsVisible="{Binding IsComparison}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Padding="10,8"
+                  Background="#CC1B1C1F" BorderBrush="{StaticResource PanelBorder}" BorderThickness="1" CornerRadius="4" IsHitTestVisible="False">
+            <StackPanel Spacing="4">
+              <TextBlock Text="COMPARACIÓN" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextSecondary}" />
+              <StackPanel Orientation="Horizontal" Spacing="6"><Border Width="12" Height="12" Background="#7E848C" CornerRadius="2" /><TextBlock Text="Conservado" FontSize="11" /></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6"><Border Width="12" Height="12" Background="#5FB86A" CornerRadius="2" /><TextBlock Text="Renombrado / propiedades ajustadas" FontSize="11" /></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6"><Border Width="12" Height="12" Background="#E8B341" CornerRadius="2" /><TextBlock Text="Sustituido automáticamente" FontSize="11" /></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6"><Border Width="12" Height="12" Background="#B07CF0" CornerRadius="2" /><TextBlock Text="Regla personalizada" FontSize="11" /></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6"><Border Width="12" Height="12" Background="#3E90FF" CornerRadius="2" /><TextBlock Text="Elegido manualmente" FontSize="11" /></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6"><Border Width="12" Height="12" Background="#F0504A" CornerRadius="2" /><TextBlock Text="Sin equivalencia (revisar)" FontSize="11" /></StackPanel>
+            </StackPanel>
+          </Border>
+          <StackPanel IsVisible="{Binding HasNoSchematic}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" IsHitTestVisible="False">
+            <TextBlock Text="Schematic Studio" FontSize="26" FontWeight="Light" HorizontalAlignment="Center" Foreground="{StaticResource TextPrimary}" />
+            <TextBlock Text="Abre una construcción (Ctrl+O) o arrástrala aquí" FontSize="13" HorizontalAlignment="Center" Foreground="{StaticResource TextSecondary}" />
+            <TextBlock Text=".schem  ·  .schematic  ·  .litematic  ·  .nbt" FontSize="12" HorizontalAlignment="Center" Foreground="{StaticResource PendingBrush}" />
+          </StackPanel>
+        </Grid>
+
+        <GridSplitter Grid.Column="3" ResizeDirection="Columns" />
+
+        <!-- ========== PANEL DERECHO ========== -->
+        <Border x:Name="RightPanel" Grid.Column="4" Classes="panel" BorderThickness="1,0,0,0">
+          <ScrollViewer>
+            <StackPanel Margin="12,4,12,12">
+
+              <TextBlock Classes="section" Text="PROPIEDADES DEL BLOQUE" />
+              <TextBlock Classes="pending" Text="Haz clic en un bloque del visor para ver sus propiedades." IsVisible="{Binding !HasSelection}" />
+              <StackPanel IsVisible="{Binding HasSelection}" Spacing="2">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Border Width="22" Height="22" CornerRadius="3" Background="{Binding SelectedBlock.Swatch, FallbackValue={x:Null}}" BorderBrush="#40FFFFFF" BorderThickness="1" />
+                  <TextBlock Text="{Binding SelectedBlock.Name, FallbackValue=''}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{StaticResource TextPrimary}" />
+                </StackPanel>
+                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="0,6,0,0">
+                  <TextBlock Grid.Row="0" Classes="label" Text="Identificador" />
+                  <SelectableTextBlock Grid.Row="0" Grid.Column="1" Classes="value" Text="{Binding SelectedBlock.Id, FallbackValue=''}" FontFamily="Consolas,monospace" />
+                  <TextBlock Grid.Row="1" Classes="label" Text="Coordenadas" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Classes="value" Text="{Binding SelectedBlock.Coordinates, FallbackValue=''}" />
+                  <TextBlock Grid.Row="2" Classes="label" Text="En el mundo" />
+                  <TextBlock Grid.Row="2" Grid.Column="1" Classes="value" Text="{Binding SelectedBlock.OffsetCoordinates, FallbackValue=''}" />
+                  <TextBlock Grid.Row="3" Classes="label" Text="Material actual" />
+                  <TextBlock Grid.Row="3" Grid.Column="1" Classes="value" Text="{Binding SelectedBlock.MaterialText, FallbackValue=''}" />
+                  <TextBlock Grid.Row="4" Classes="label" Text="Entidad de bloque" IsVisible="{Binding SelectedBlock.HasBlockEntity, FallbackValue=False}" />
+                  <TextBlock Grid.Row="4" Grid.Column="1" Classes="value" Text="{Binding SelectedBlock.BlockEntity, FallbackValue=''}" IsVisible="{Binding SelectedBlock.HasBlockEntity, FallbackValue=False}" />
+                </Grid>
+                <TextBlock Classes="label" Text="Estado del bloque" Margin="0,8,0,2" />
+                <SelectableTextBlock Classes="value" Text="{Binding SelectedBlock.FullState, FallbackValue=''}" FontFamily="Consolas,monospace" FontSize="11" />
+                <ItemsControl ItemsSource="{Binding SelectedBlock.Properties, FallbackValue={x:Null}}" Margin="0,4,0,0">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:KeyValueRow">
+                      <Grid ColumnDefinitions="110,*">
+                        <TextBlock Classes="label" Text="{Binding Key}" />
+                        <TextBlock Grid.Column="1" Classes="value" Text="{Binding Value}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" Margin="0,6,0,0">
+                  <TextBlock Grid.Row="0" Classes="label" Text="Textura" />
+                  <TextBlock Grid.Row="0" Grid.Column="1" Classes="value" Text="{Binding SelectedBlock.Texture, FallbackValue=''}" />
+                  <TextBlock Grid.Row="1" Classes="label" Text="Disponible desde" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Classes="value" Text="{Binding SelectedBlock.Availability, FallbackValue=''}" />
+                  <TextBlock Grid.Row="2" Classes="label" Text="Conversión" />
+                  <TextBlock Grid.Row="2" Grid.Column="1" Classes="value" Text="{Binding SelectedBlock.Alternative, FallbackValue=''}" />
+                </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,8,0,0">
+                  <Button Content="Usar como pincel" Command="{Binding UseSelectedAsBrushCommand}" FontSize="11" Padding="8,3" />
+                  <Button Content="Ocultar tipo" Command="{Binding HideSelectedMaterialCommand}" FontSize="11" Padding="8,3" />
+                </StackPanel>
+              </StackPanel>
+
+              <TextBlock Classes="section" Text="SELECCIÓN" />
+              <TextBlock Classes="value" Text="{Binding SelectionText}" />
+              <TextBlock Classes="label" Text="{Binding RegionHint}" TextWrapping="Wrap" IsVisible="{Binding RegionHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <WrapPanel Margin="0,4,0,0">
+                <Button Content="Mismo tipo" Command="{Binding SelectSameTypeAsPrimaryCommand}" IsEnabled="{Binding HasBlockSelection}" FontSize="11" Padding="8,3" Margin="0,0,6,6" />
+                <Button Content="Todo" Command="{Binding SelectAllCommand}" FontSize="11" Padding="8,3" Margin="0,0,6,6" />
+                <Button Content="Ninguno" Command="{Binding ClearBlockSelectionCommand}" FontSize="11" Padding="8,3" Margin="0,0,6,6" />
+              </WrapPanel>
+
+              <TextBlock Classes="section" Text="CONSTRUCCIÓN" />
+              <TextBlock Classes="pending" Text="Ningún archivo cargado." IsVisible="{Binding HasNoSchematic}" />
+              <ItemsControl ItemsSource="{Binding FileInfo}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:KeyValueRow">
+                    <Grid ColumnDefinitions="110,*">
+                      <TextBlock Classes="label" Text="{Binding Key}" />
+                      <TextBlock Grid.Column="1" Classes="value" Text="{Binding Value}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <TextBlock Classes="section" Text="CONVERSIÓN DE VERSIÓN" />
+              <TextBlock Classes="label" Text="{Binding DatabaseStatus}" TextWrapping="Wrap" FontSize="11" />
+              <Grid ColumnDefinitions="70,*" RowDefinitions="Auto,Auto,Auto" Margin="0,6,0,0">
+                <TextBlock Grid.Row="0" Classes="label" Text="Origen" VerticalAlignment="Center" />
+                <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding GameVersions}" SelectedItem="{Binding SourceVersion}"
+                          HorizontalAlignment="Stretch" FontSize="12" Margin="0,2" IsEnabled="{Binding IsDatabaseReady}"
+                          ToolTip.Tip="Detectada automáticamente a partir del DataVersion del archivo" />
+                <TextBlock Grid.Row="1" Classes="label" Text="Destino" VerticalAlignment="Center" />
+                <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding GameVersions}" SelectedItem="{Binding TargetVersion}"
+                          HorizontalAlignment="Stretch" FontSize="12" Margin="0,2" IsEnabled="{Binding IsDatabaseReady}" />
+                <TextBlock Grid.Row="2" Classes="label" Text="Similitud" VerticalAlignment="Center" />
+                <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="*,44">
+                  <Slider Minimum="20" Maximum="95" Value="{Binding MinSimilarity}" TickFrequency="5" IsSnapToTickEnabled="True"
+                          ToolTip.Tip="Similitud mínima para sustituir automáticamente. Por debajo, el bloque queda «sin equivalencia» para que lo revises." />
+                  <TextBlock Grid.Column="1" Text="{Binding MinSimilarityText}" VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="12" />
+                </Grid>
+              </Grid>
+              <Button Content="Convertir" Command="{Binding ConvertCommand}" IsEnabled="{Binding CanConvert}" Classes="accent"
+                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,8,0,0" />
+              <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsConverting}" Height="4" MinHeight="4" Margin="0,6,0,0" />
+              <TextBlock Classes="value" Text="{Binding ConversionSummary}" IsVisible="{Binding HasConversion}" Margin="0,8,0,0" />
+
+              <TextBlock Classes="section" Text="SUSTITUCIONES" />
+              <TextBlock Classes="label" TextWrapping="Wrap" FontSize="11"
+                         Text="Los bloques que no existen en la versión de destino se sustituyen por el más parecido (color, textura, forma y material). Puedes cambiar cualquiera en la pestaña «Conversiones» del panel inferior." />
+              <TextBlock Classes="value" Text="{Binding RulesText}" Margin="0,4,0,0" />
+              <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,4,0,0">
+                <Button Content="Exportar reglas…" Command="{Binding ExportRulesCommand}" FontSize="11" Padding="8,3" />
+                <Button Content="Importar…" Command="{Binding ImportRulesCommand}" FontSize="11" Padding="8,3" />
+              </StackPanel>
+
+              <TextBlock Classes="section" Text="TRANSFORMACIONES" />
+              <TextBlock Classes="pending" Text="Ningún archivo cargado." IsVisible="{Binding HasNoSchematic}" />
+              <StackPanel IsVisible="{Binding HasSchematic}" Spacing="4">
+                <TextBlock Classes="label" Text="{Binding TransformInfo}" TextWrapping="Wrap" FontSize="11" />
+
+                <TextBlock Classes="label" Text="Origen / punto de pegado (relativo a la esquina mínima)" Margin="0,4,0,0" />
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+                  <TextBox Grid.Column="0" Text="{Binding OriginX}" Watermark="X" FontSize="12" ToolTip.Tip="Origen X" />
+                  <TextBox Grid.Column="1" Text="{Binding OriginY}" Watermark="Y" FontSize="12" ToolTip.Tip="Origen Y" />
+                  <TextBox Grid.Column="2" Text="{Binding OriginZ}" Watermark="Z" FontSize="12" ToolTip.Tip="Origen Z" />
+                </Grid>
+
+                <CheckBox Content="Guardar posición en el mundo (anclaje)" IsChecked="{Binding HasWorldPosition}" FontSize="12" Margin="0,4,0,0"
+                          ToolTip.Tip="Coordenadas del mundo donde estaba el origen al copiar. WorldEdit las usa con «//paste -o»." />
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4" IsEnabled="{Binding HasWorldPosition}">
+                  <TextBox Grid.Column="0" Text="{Binding WorldX}" Watermark="X" FontSize="12" ToolTip.Tip="Mundo X" />
+                  <TextBox Grid.Column="1" Text="{Binding WorldY}" Watermark="Y" FontSize="12" ToolTip.Tip="Mundo Y" />
+                  <TextBox Grid.Column="2" Text="{Binding WorldZ}" Watermark="Z" FontSize="12" ToolTip.Tip="Mundo Z" />
+                </Grid>
+
+                <Grid ColumnDefinitions="Auto,*" Margin="0,6,0,0">
+                  <TextBlock Classes="label" Text="Mover modelo · paso" VerticalAlignment="Center" />
+                  <TextBox Grid.Column="1" Text="{Binding NudgeStep}" FontSize="12" Margin="6,0,0,0" ToolTip.Tip="Bloques por pulsación" />
+                </Grid>
+                <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="4" RowSpacing="4">
+                  <Button Grid.Row="0" Grid.Column="0" Content="X −" Command="{Binding MoveModelCommand}" CommandParameter="X-" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="11" Foreground="#EE6060" />
+                  <Button Grid.Row="0" Grid.Column="1" Content="Y −" Command="{Binding MoveModelCommand}" CommandParameter="Y-" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="11" Foreground="#77D166" />
+                  <Button Grid.Row="0" Grid.Column="2" Content="Z −" Command="{Binding MoveModelCommand}" CommandParameter="Z-" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="11" Foreground="#6A9CFA" />
+                  <Button Grid.Row="1" Grid.Column="0" Content="X +" Command="{Binding MoveModelCommand}" CommandParameter="X+" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="11" Foreground="#EE6060" />
+                  <Button Grid.Row="1" Grid.Column="1" Content="Y +" Command="{Binding MoveModelCommand}" CommandParameter="Y+" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="11" Foreground="#77D166" />
+                  <Button Grid.Row="1" Grid.Column="2" Content="Z +" Command="{Binding MoveModelCommand}" CommandParameter="Z+" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="11" Foreground="#6A9CFA" />
+                </Grid>
+
+                <TextBlock Classes="label" Text="Rotar y reflejar (alrededor del origen)" Margin="0,6,0,0" />
+                <WrapPanel>
+                  <Button Content="⟲ 90°" Command="{Binding RotateCommand}" CommandParameter="-1" FontSize="11" Padding="8,3" Margin="0,0,6,6" ToolTip.Tip="Rotar 90° en sentido antihorario (vista desde arriba)" />
+                  <Button Content="⟳ 90°" Command="{Binding RotateCommand}" CommandParameter="1" FontSize="11" Padding="8,3" Margin="0,0,6,6" ToolTip.Tip="Rotar 90° en sentido horario (vista desde arriba)" />
+                  <Button Content="180°" Command="{Binding RotateCommand}" CommandParameter="2" FontSize="11" Padding="8,3" Margin="0,0,6,6" />
+                  <Button Content="Reflejar X" Command="{Binding MirrorCommand}" CommandParameter="X" FontSize="11" Padding="8,3" Margin="0,0,6,6" ToolTip.Tip="Espejo este ↔ oeste" />
+                  <Button Content="Reflejar Z" Command="{Binding MirrorCommand}" CommandParameter="Z" FontSize="11" Padding="8,3" Margin="0,0,6,6" ToolTip.Tip="Espejo norte ↔ sur" />
+                </WrapPanel>
+
+                <TextBlock Classes="label" Text="Posición" />
+                <WrapPanel>
+                  <Button Content="Centrar origen" Command="{Binding CenterOriginCommand}" FontSize="11" Padding="8,3" Margin="0,0,6,6" ToolTip.Tip="Origen en el centro de la base del modelo" />
+                  <Button Content="Ajustar al suelo" Command="{Binding SnapToGroundCommand}" FontSize="11" Padding="8,3" Margin="0,0,6,6" ToolTip.Tip="El bloque más bajo queda a la altura del punto de pegado" />
+                  <Button Content="Origen en selección" Command="{Binding OriginAtSelectionCommand}" IsEnabled="{Binding HasBlockSelection}" FontSize="11" Padding="8,3" Margin="0,0,6,6" ToolTip.Tip="Usar el bloque seleccionado como origen" />
+                  <Button Content="Recortar vacío" Command="{Binding CropCommand}" FontSize="11" Padding="8,3" Margin="0,0,6,6" ToolTip.Tip="Quitar el aire sobrante alrededor (la posición en el mundo de los bloques no cambia)" />
+                </WrapPanel>
+                <WrapPanel>
+                  <Button Content="Deshacer transformación" Command="{Binding UndoTransformCommand}" IsEnabled="{Binding CanUndoTransform}" FontSize="11" Padding="8,3" Margin="0,0,6,6" />
+                  <Button Content="Restablecer posición" Command="{Binding ResetPositionCommand}" FontSize="11" Padding="8,3" Margin="0,0,6,6" ToolTip.Tip="Volver a la construcción y posición importadas" />
+                </WrapPanel>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+      </Grid>
+
+      <GridSplitter Grid.Row="1" ResizeDirection="Rows" />
+
+      <!-- ========== PANEL INFERIOR ========== -->
+      <Border x:Name="BottomPanel" Grid.Row="2" Classes="panel" BorderThickness="0,1,0,0">
+        <TabControl x:Name="BottomTabs">
+          <TabItem Header="Estadísticas">
+            <Grid ColumnDefinitions="300,*" Margin="10,6">
+              <ItemsControl ItemsSource="{Binding Statistics}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:KeyValueRow">
+                    <Grid ColumnDefinitions="190,*">
+                      <TextBlock Classes="label" Text="{Binding Key}" />
+                      <TextBlock Grid.Column="1" Classes="value" Text="{Binding Value}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <DockPanel Grid.Column="1" Margin="16,0,0,0">
+                <TextBlock DockPanel.Dock="Top" Classes="label" Text="Estados de bloque (por cantidad)" />
+                <ListBox ItemsSource="{Binding StateCounts}" Background="Transparent">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:StateCountRow">
+                      <Grid ColumnDefinitions="*,90">
+                        <TextBlock Text="{Binding State}" FontSize="11" FontFamily="Consolas,monospace" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="1" Text="{Binding Count, StringFormat={}{0:N0}}" FontSize="11" HorizontalAlignment="Right" Foreground="{StaticResource TextSecondary}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </DockPanel>
+            </Grid>
+          </TabItem>
+          <TabItem Header="Registro">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" VerticalAlignment="Top" Content="Limpiar" Command="{Binding ClearLogCommand}" FontSize="11" Padding="8,2" Margin="6" />
+              <ListBox x:Name="LogList" ItemsSource="{Binding LogEntries}" Background="Transparent">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:LogEntry">
+                    <Grid ColumnDefinitions="64,56,*">
+                      <TextBlock Text="{Binding TimeText}" FontSize="11" Foreground="{StaticResource TextSecondary}" FontFamily="Consolas,monospace" />
+                      <TextBlock Grid.Column="1" Text="{Binding LevelText}" FontSize="11" Foreground="{Binding LevelBrush}" FontWeight="SemiBold" />
+                      <SelectableTextBlock Grid.Column="2" Text="{Binding Message}" FontSize="12" TextWrapping="Wrap" />
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </DockPanel>
+          </TabItem>
+          <TabItem Header="{Binding WarningsHeader}">
+            <ListBox ItemsSource="{Binding Warnings}" Background="Transparent">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:LogEntry">
+                  <Grid ColumnDefinitions="64,*">
+                    <TextBlock Text="{Binding TimeText}" FontSize="11" Foreground="{StaticResource TextSecondary}" FontFamily="Consolas,monospace" />
+                    <SelectableTextBlock Grid.Column="1" Text="{Binding Message}" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource WarningBrush}" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </TabItem>
+          <TabItem Header="{Binding ErrorsHeader}">
+            <ListBox ItemsSource="{Binding Errors}" Background="Transparent">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:LogEntry">
+                  <Grid ColumnDefinitions="64,*">
+                    <TextBlock Text="{Binding TimeText}" FontSize="11" Foreground="{StaticResource TextSecondary}" FontFamily="Consolas,monospace" />
+                    <SelectableTextBlock Grid.Column="1" Text="{Binding Message}" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource ErrorBrush}" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </TabItem>
+          <TabItem Header="Historial">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Margin="6" Spacing="6">
+                <Button Content="↶ Deshacer" Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" FontSize="11" Padding="8,2" />
+                <Button Content="↷ Rehacer" Command="{Binding RedoCommand}" IsEnabled="{Binding CanRedo}" FontSize="11" Padding="8,2" />
+              </StackPanel>
+              <TextBlock DockPanel.Dock="Top" Classes="pending" Margin="12,6" Text="Ediciones de la vista actual (Original o Convertido), de la más antigua a la más reciente." />
+              <ListBox ItemsSource="{Binding HistoryItems}" Background="Transparent" FontSize="12" />
+            </DockPanel>
+          </TabItem>
+          <TabItem x:Name="ConversionsTab" Header="{Binding ConversionsHeader}">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Top" Classes="pending" Margin="12,8" IsVisible="{Binding !HasConversion}"
+                         Text="Elige la versión de destino en el panel derecho y pulsa «Convertir». Aquí aparecerá la tabla de sustituciones." />
+              <Grid DockPanel.Dock="Top" IsVisible="{Binding HasConversion}" Margin="10,4" ColumnDefinitions="Auto,*">
+                <CheckBox Content="Mostrar solo los bloques que cambian" IsChecked="{Binding ShowOnlyChanges}" FontSize="12" />
+                <TextBlock Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="11" Foreground="{StaticResource TextSecondary}"
+                           Text="Clic en una fila: localizar en el modelo · «Cambiar…»: elegir otro bloque · «Regla»: recordar para futuras conversiones" />
+              </Grid>
+              <Grid DockPanel.Dock="Top" IsVisible="{Binding HasConversion}" Margin="16,0,16,2"
+                    ColumnDefinitions="230,24,230,80,60,175,190,*,80,70,40">
+                <TextBlock Grid.Column="0" Classes="label" Text="Bloque original" />
+                <TextBlock Grid.Column="2" Classes="label" Text="Bloque nuevo" />
+                <TextBlock Grid.Column="3" Classes="label" Text="Cantidad" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="4" Classes="label" Text="Simil." HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="5" Classes="label" Text="Estado" Margin="12,2,0,2" />
+                <TextBlock Grid.Column="6" Classes="label" Text="Región (mín → máx)" />
+                <TextBlock Grid.Column="7" Classes="label" Text="Detalle" />
+              </Grid>
+              <ListBox ItemsSource="{Binding Substitutions}" SelectedItem="{Binding SelectedSubstitution}" Background="Transparent">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SubstitutionRowViewModel">
+                    <Grid ColumnDefinitions="230,24,230,80,60,175,190,*,80,70,40">
+                      <StackPanel Orientation="Horizontal" Spacing="6" ToolTip.Tip="{Binding Original}">
+                        <Border Width="14" Height="14" CornerRadius="2" Background="{Binding OriginalSwatch}" BorderBrush="#40FFFFFF" BorderThickness="1" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding OriginalPretty}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="1" Text="→" FontSize="12" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
+                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" ToolTip.Tip="{Binding Replacement}">
+                        <Border Width="14" Height="14" CornerRadius="2" Background="{Binding ReplacementSwatch}" BorderBrush="#40FFFFFF" BorderThickness="1" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding ReplacementPretty}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="3" Text="{Binding CountText}" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="4" Text="{Binding ScoreText}" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                      <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0">
+                        <Ellipse Width="8" Height="8" Fill="{Binding StatusBrush}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="{Binding StatusBrush}" VerticalAlignment="Center" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="6" Text="{Binding Region}" FontSize="11" FontFamily="Consolas,monospace" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="Zona del modelo que ocupan estos bloques (coordenadas relativas a la esquina mínima)" />
+                      <TextBlock Grid.Column="7" Text="{Binding Note}" FontSize="11" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Note}" />
+                      <Button Grid.Column="8" Content="Cambiar…" FontSize="11" Padding="8,2" Margin="4,0" VerticalAlignment="Center"
+                              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ChangeReplacementCommand}" CommandParameter="{Binding}" />
+                      <CheckBox Grid.Column="9" Content="Regla" IsChecked="{Binding IsRule}" FontSize="11" VerticalAlignment="Center" MinWidth="0"
+                                ToolTip.Tip="Guardar esta sustitución como regla personalizada para futuras conversiones" />
+                      <Button Grid.Column="10" Content="↺" FontSize="11" Padding="6,2" VerticalAlignment="Center" IsVisible="{Binding CanReset}"
+                              ToolTip.Tip="Volver a la propuesta automática"
+                              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ResetReplacementCommand}" CommandParameter="{Binding}" />
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </DockPanel>
+          </TabItem>
+        </TabControl>
+      </Border>
+    </Grid>
+  </DockPanel>
+</Window>

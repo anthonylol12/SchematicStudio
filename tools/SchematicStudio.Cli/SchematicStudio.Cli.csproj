@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>schstudio</AssemblyName>
+    <RootNamespace>SchematicStudio.Cli</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SchematicStudio.Core\SchematicStudio.Core.csproj" />
+    <ProjectReference Include="..\..\src\SchematicStudio.SchematicReader\SchematicStudio.SchematicReader.csproj" />
+    <ProjectReference Include="..\..\src\SchematicStudio.Renderer3D\SchematicStudio.Renderer3D.csproj" />
+    <ProjectReference Include="..\..\src\SchematicStudio.VersionDatabase\SchematicStudio.VersionDatabase.csproj" />
+    <ProjectReference Include="..\..\src\SchematicStudio.BlockMatcher\SchematicStudio.BlockMatcher.csproj" />
+    <ProjectReference Include="..\..\src\SchematicStudio.ConversionEngine\SchematicStudio.ConversionEngine.csproj" />
+    <ProjectReference Include="..\..\src\SchematicStudio.FormatConverter\SchematicStudio.FormatConverter.csproj" />
+    <ProjectReference Include="..\..\src\SchematicStudio.TransformEngine\SchematicStudio.TransformEngine.csproj" />
+  </ItemGroup>
+</Project>

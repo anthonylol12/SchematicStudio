@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>SchematicStudio.FormatConverter</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SchematicStudio.Core\SchematicStudio.Core.csproj" />
+    <ProjectReference Include="..\SchematicStudio.SchematicReader\SchematicStudio.SchematicReader.csproj" />
+    <ProjectReference Include="..\SchematicStudio.SchematicWriter\SchematicStudio.SchematicWriter.csproj" />
+    <ProjectReference Include="..\SchematicStudio.VersionDatabase\SchematicStudio.VersionDatabase.csproj" />
+    <ProjectReference Include="..\SchematicStudio.ConversionEngine\SchematicStudio.ConversionEngine.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>SchematicStudio.ConversionEngine</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SchematicStudio.Core\SchematicStudio.Core.csproj" />
+    <ProjectReference Include="..\SchematicStudio.VersionDatabase\SchematicStudio.VersionDatabase.csproj" />
+    <ProjectReference Include="..\SchematicStudio.BlockMatcher\SchematicStudio.BlockMatcher.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,80 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SchematicStudio.UI.App"
+             RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <SolidColorBrush x:Key="AppBackground" Color="#1B1C1F" />
+    <SolidColorBrush x:Key="PanelBackground" Color="#232428" />
+    <SolidColorBrush x:Key="PanelHeader" Color="#2B2D32" />
+    <SolidColorBrush x:Key="PanelBorder" Color="#363940" />
+    <SolidColorBrush x:Key="TextPrimary" Color="#E3E5EA" />
+    <SolidColorBrush x:Key="TextSecondary" Color="#9097A3" />
+    <SolidColorBrush x:Key="Accent" Color="#3E90FF" />
+    <SolidColorBrush x:Key="WarningBrush" Color="#E8B341" />
+    <SolidColorBrush x:Key="ErrorBrush" Color="#F0605A" />
+    <SolidColorBrush x:Key="PendingBrush" Color="#6C7280" />
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" Accent="#3E90FF" RegionColor="#1B1C1F" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{StaticResource TextSecondary}" />
+      <Setter Property="Margin" Value="0,12,0,6" />
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="Foreground" Value="{StaticResource TextSecondary}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Margin" Value="0,2,8,2" />
+    </Style>
+    <Style Selector="TextBlock.value">
+      <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Margin" Value="0,2" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.pending">
+      <Setter Property="Foreground" Value="{StaticResource PendingBrush}" />
+      <Setter Property="FontStyle" Value="Italic" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Border.panel">
+      <Setter Property="Background" Value="{StaticResource PanelBackground}" />
+      <Setter Property="BorderBrush" Value="{StaticResource PanelBorder}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.tool">
+      <Setter Property="Padding" Value="9,4" />
+      <Setter Property="Margin" Value="2,0" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ToggleButton.tool">
+      <Setter Property="Padding" Value="9,4" />
+      <Setter Property="Margin" Value="2,0" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TabControl">
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="TabItem">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="MinHeight" Value="30" />
+      <Setter Property="Padding" Value="7,0" />
+    </Style>
+    <Style Selector="ListBoxItem">
+      <Setter Property="Padding" Value="6,3" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="GridSplitter">
+      <Setter Property="Background" Value="{StaticResource AppBackground}" />
+    </Style>
+  </Application.Styles>
+</Application>

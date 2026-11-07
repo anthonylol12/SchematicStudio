@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>SchematicStudio.ProjectManager</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SchematicStudio.Core\SchematicStudio.Core.csproj" />
+    <ProjectReference Include="..\SchematicStudio.SchematicReader\SchematicStudio.SchematicReader.csproj" />
+    <ProjectReference Include="..\SchematicStudio.SchematicWriter\SchematicStudio.SchematicWriter.csproj" />
+  </ItemGroup>
+</Project>
