@@ -79,6 +79,25 @@ public static class SectionMeshBuilder
     }
 
     /// <summary>
+    /// Modelos por posición para los bloques cuyo aspecto depende de su entidad de bloque (dibujos de estandartes,
+    /// fragmentos de vasijas), por índice lineal. Solo se incluyen los que difieren del modelo del estado.
+    /// </summary>
+    public static Dictionary<int, BakedModel> ResolvePositionModels(Schematic schematic, BakedModel?[] models, BlockModelLibrary library)
+    {
+        var result = new Dictionary<int, BakedModel>();
+        foreach (var be in schematic.BlockEntities)
+        {
+            var p = be.Position;
+            if (!schematic.Contains(p.X, p.Y, p.Z)) continue;
+            int index = schematic.GetPaletteIndex(p.X, p.Y, p.Z);
+            var state = schematic.Palette[index];
+            if (!state.Path.EndsWith("_banner", StringComparison.Ordinal) && state.Path != "decorated_pot") continue;
+            if (library.GetWithData(state, be.Data) is { } m && !ReferenceEquals(m, models[index])) result[schematic.IndexOf(p.X, p.Y, p.Z)] = m;
+        }
+        return result;
+    }
+
+    /// <summary>
     /// Secciones que pueden contener algo visible. Si se pasa la apariencia, se omiten las secciones
     /// cuyos chunks están todos sin asignar y el valor por defecto es invisible (aire).
     /// </summary>
@@ -121,7 +140,7 @@ public static class SectionMeshBuilder
     /// <param name="hiddenPositions">Índices lineales de bloques ocultos por el usuario (no se dibujan ni ocultan caras vecinas).</param>
     /// <param name="models">Modelos con textura por índice de paleta; null = todo con cajas de color.</param>
     public static SectionMesh Build(Schematic s, BlockAppearance[] palette, Int3 section, IReadOnlySet<int>? hiddenPositions = null,
-        bool? greedy = null, BakedModel?[]? models = null)
+        bool? greedy = null, BakedModel?[]? models = null, IReadOnlyDictionary<int, BakedModel>? positionModels = null)
     {
         var buf = new Buffers();
         ulong[][]? masks = (greedy ?? GreedyMeshing) ? CreateMasks() : null;
@@ -149,7 +168,9 @@ public static class SectionMeshBuilder
             if (app.Kind == RenderKind.Invisible) continue;
             if (Hidden(x, y, z)) continue;
 
-            if (models?[p] is { } model)
+            BakedModel? positioned = null;
+            if (positionModels is not null) positionModels.TryGetValue(s.IndexOf(x, y, z), out positioned);
+            if ((positioned ?? models?[p]) is { } model)
             {
                 foreach (var q in model.Quads)
                 {

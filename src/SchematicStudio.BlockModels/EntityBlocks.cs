@@ -18,7 +18,7 @@ public sealed partial class BlockModelLibrary
     public int AtlasVersion { get; private set; }
 
     private static readonly string[] EntityFolders =
-        ["entity/chest/", "entity/shulker/", "entity/skeleton/", "entity/zombie/", "entity/creeper/", "entity/piglin/", "entity/banner/banner_base", "entity/decorated_pot/decorated_pot_"];
+        ["entity/chest/", "entity/shulker/", "entity/skeleton/", "entity/zombie/", "entity/creeper/", "entity/piglin/", "entity/banner/", "entity/decorated_pot/"];
 
     private static bool IsEntityTextureNeeded(string name) =>
         name == "entity/player/wide/steve" || EntityFolders.Any(f => name.StartsWith(f, StringComparison.Ordinal));
@@ -32,7 +32,7 @@ public sealed partial class BlockModelLibrary
     };
 
     /// <summary>Zona de una textura de entidad (en píxeles de su tamaño de referencia) con giro opcional.</summary>
-    private readonly record struct Region(string Texture, int X, int Y, int W, int H, int RefSize = 64, bool FlipV = false, bool Rotate90 = false);
+    private readonly record struct Region(string Texture, int X, int Y, int W, int H, int RefSize = 64, bool FlipV = false, bool OwnColor = false);
 
     /// <summary>Desplegado estándar de una caja de modelo de entidad (texOffs u,v; tamaño w×h×d).</summary>
     private static Dictionary<string, (int X, int Y, int W, int H)> Unwrap(int u, int v, int w, int h, int d) => new()
@@ -45,15 +45,17 @@ public sealed partial class BlockModelLibrary
         ["south"] = (u + d + w + d, v + d, w, h),
     };
 
-    private BakedModel? EntityModel(BlockState state)
+    private BakedModel? EntityModel(BlockState state) => EntityModel(state, null);
+
+    private BakedModel? EntityModel(BlockState state, EntityLook? look)
     {
         var name = state.Path;
         var quads = new List<BakedQuad>();
         if (name.EndsWith("chest", StringComparison.Ordinal) && ChestTexture(name) is { } chestTexture) Chest(quads, state, chestTexture);
         else if (name.EndsWith("shulker_box", StringComparison.Ordinal)) ShulkerBox(quads, state, name);
         else if (HeadTexture(name) is { } head) Head(quads, state, name, head);
-        else if (name.EndsWith("_banner", StringComparison.Ordinal)) Banner(quads, state, name);
-        else if (name == "decorated_pot") DecoratedPot(quads);
+        else if (name.EndsWith("_banner", StringComparison.Ordinal)) Banner(quads, state, name, look?.Patterns);
+        else if (name == "decorated_pot") DecoratedPot(quads, state, look?.Sherds);
         else return null;
         return quads.Count == 0 ? null : new BakedModel { Quads = quads, Occludes = false, CullsSameBlock = false, BlockName = state.Name };
     }
@@ -157,7 +159,7 @@ public sealed partial class BlockModelLibrary
 
     // ------------------------------------------------------------------ estandartes
 
-    private void Banner(List<BakedQuad> quads, BlockState state, string name)
+    private void Banner(List<BakedQuad> quads, BlockState state, string name, IReadOnlyList<(string Pattern, string Color)>? patterns)
     {
         const string texture = "entity/banner/banner_base";
         if (!_entityPngs.ContainsKey(texture)) return;
@@ -169,7 +171,7 @@ public sealed partial class BlockModelLibrary
         var barUv = Unwrap(0, 42, 20, 2, 2);
         var flag = new Dictionary<Face, Region>
         {
-            [Face.South] = R(texture, flagUv["north"]), [Face.North] = R(texture, flagUv["south"]),
+            [Face.South] = FlagFace(flagUv["north"], color, patterns), [Face.North] = FlagFace(flagUv["south"], color, patterns),
             [Face.West] = R(texture, flagUv["west"]), [Face.East] = R(texture, flagUv["east"]),
             [Face.Up] = R(texture, flagUv["-y"]), [Face.Down] = R(texture, flagUv["+y"]),
         };
@@ -192,16 +194,37 @@ public sealed partial class BlockModelLibrary
         }
     }
 
+    /// <summary>Cara de la tela: sin dibujos, la textura base teñida; con dibujos, una tesela compuesta (base + capas teñidas).</summary>
+    private Region FlagFace((int X, int Y, int W, int H) r, string baseColor, IReadOnlyList<(string Pattern, string Color)>? patterns)
+    {
+        if (patterns is not { Count: > 0 }) return R("entity/banner/banner_base", r);
+        var layers = new List<(string Texture, uint Tint)> { ("entity/banner/base", DyeColors.GetValueOrDefault(baseColor, 0xFFFFFFu)) };
+        foreach (var (pattern, color) in patterns.Take(16))
+            if (_entityPngs.ContainsKey("entity/banner/" + pattern)) layers.Add(("entity/banner/" + pattern, DyeColors.GetValueOrDefault(color, 0xFFFFFFu)));
+        var id = "composite:" + string.Join("|", layers.Select(l => $"{l.Texture}:{l.Tint:X6}"));
+        lock (_composites) _composites[id] = layers;
+        return new Region(id, r.X, r.Y, r.W, r.H, OwnColor: true);
+    }
+
+    private readonly Dictionary<string, List<(string Texture, uint Tint)>> _composites = new(StringComparer.Ordinal);
+
     // ------------------------------------------------------------------ vasija decorada
 
-    private void DecoratedPot(List<BakedQuad> quads)
+    private void DecoratedPot(List<BakedQuad> quads, BlockState state, IReadOnlyList<string>? sherds)
     {
         const string side = "entity/decorated_pot/decorated_pot_side", @base = "entity/decorated_pot/decorated_pot_base";
         if (!_entityPngs.ContainsKey(side) || !_entityPngs.ContainsKey(@base)) return;
+        // Fragmentos en el orden del juego: detrás, izquierda, derecha, delante (el frente mira al sur del modelo).
+        Region Side(int i)
+        {
+            var sherd = sherds is not null && i < sherds.Count ? sherds[i] : null;
+            var texture = sherd is not null && sherd.EndsWith("_pottery_sherd", StringComparison.Ordinal)
+                ? $"entity/decorated_pot/{sherd[(sherd.IndexOf(':') + 1)..^"_sherd".Length]}_pattern" : side;
+            return new(_entityPngs.ContainsKey(texture) ? texture : side, 1, 0, 14, 16, 16);
+        }
         var body = new Dictionary<Face, Region>
         {
-            [Face.North] = new(side, 1, 0, 14, 16, 16), [Face.South] = new(side, 1, 0, 14, 16, 16),
-            [Face.West] = new(side, 1, 0, 14, 16, 16), [Face.East] = new(side, 1, 0, 14, 16, 16),
+            [Face.North] = Side(0), [Face.West] = Side(1), [Face.East] = Side(2), [Face.South] = Side(3),
             [Face.Up] = new(@base, 0, 13, 14, 14, 32), [Face.Down] = new(@base, 14, 13, 14, 14, 32),
         };
         var neckUv = Unwrap(0, 0, 8, 3, 8);
@@ -211,8 +234,119 @@ public sealed partial class BlockModelLibrary
             [Face.West] = R(@base, neckUv["west"], 32), [Face.East] = R(@base, neckUv["east"], 32),
             [Face.Up] = R(@base, neckUv["-y"], 32),
         };
-        Box(quads, new(1, 0, 1), new(15, 16, 15), 0, 0xFFFFFF, body);
-        Box(quads, new(4, 16, 4), new(12, 19, 12), 0, 0xFFFFFF, neck);
+        float angle = FacingAngle(state.Properties.GetValueOrDefault("facing", "south"));
+        Box(quads, new(1, 0, 1), new(15, 16, 15), angle, 0xFFFFFF, body);
+        Box(quads, new(4, 16, 4), new(12, 19, 12), angle, 0xFFFFFF, neck);
+    }
+
+    // ------------------------------------------------------------------ aspecto según los datos del bloque
+
+    /// <summary>Dibujos del estandarte (patrón, color) y fragmentos de la vasija, leídos de su entidad de bloque.</summary>
+    public sealed record EntityLook(IReadOnlyList<(string Pattern, string Color)>? Patterns, IReadOnlyList<string>? Sherds)
+    {
+        public string Key => string.Join(";", Patterns?.Select(p => p.Pattern + "/" + p.Color) ?? []) + "#" + string.Join(";", Sherds ?? []);
+    }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, BakedModel?> _lookCache = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Modelo de un bloque teniendo en cuenta los datos de su entidad de bloque (dibujos de estandartes, fragmentos de
+    /// vasijas). Si los datos no cambian el aspecto, devuelve el mismo modelo que <see cref="Get"/>.
+    /// </summary>
+    public BakedModel? GetWithData(BlockState state, Core.Nbt.NbtCompound? data)
+    {
+        var look = data is null ? null : ReadLook(state, data);
+        if (look is null) return Get(state);
+        return _lookCache.GetOrAdd(state + look.Key, _ => EntityModel(state, look));
+    }
+
+    private static readonly string[] LegacyDyes =
+        ["white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"];
+
+    private static readonly Dictionary<string, string> LegacyPatterns = new(StringComparer.Ordinal)
+    {
+        ["b"] = "base", ["bs"] = "stripe_bottom", ["ts"] = "stripe_top", ["ls"] = "stripe_left", ["rs"] = "stripe_right",
+        ["cs"] = "stripe_center", ["ms"] = "stripe_middle", ["drs"] = "stripe_downright", ["dls"] = "stripe_downleft",
+        ["ss"] = "small_stripes", ["cr"] = "cross", ["sc"] = "straight_cross", ["bt"] = "triangle_bottom", ["tt"] = "triangle_top",
+        ["bts"] = "triangles_bottom", ["tts"] = "triangles_top", ["ld"] = "diagonal_left", ["rd"] = "diagonal_up_right",
+        ["lud"] = "diagonal_up_left", ["rud"] = "diagonal_right", ["mc"] = "circle", ["mr"] = "rhombus", ["vh"] = "half_vertical",
+        ["hh"] = "half_horizontal", ["vhr"] = "half_vertical_right", ["hhb"] = "half_horizontal_bottom", ["bl"] = "square_bottom_left",
+        ["br"] = "square_bottom_right", ["tl"] = "square_top_left", ["tr"] = "square_top_right", ["bo"] = "border",
+        ["cbo"] = "curly_border", ["cre"] = "creeper", ["gra"] = "gradient", ["gru"] = "gradient_up", ["bri"] = "bricks",
+        ["sku"] = "skull", ["flo"] = "flower", ["moj"] = "mojang", ["glb"] = "globe", ["pig"] = "piglin", ["flw"] = "flow", ["gus"] = "guster",
+    };
+
+    internal static EntityLook? ReadLook(BlockState state, Core.Nbt.NbtCompound data)
+    {
+        if (state.Path.EndsWith("_banner", StringComparison.Ordinal))
+        {
+            var list = new List<(string, string)>();
+            // 1.20.5+: patterns[{pattern:"minecraft:stripe_top", color:"red"}]; antes: Patterns[{Pattern:"ts", Color:14}].
+            if (data.TryGet<Core.Nbt.NbtList>("patterns", out var modern))
+            {
+                foreach (var t in modern)
+                {
+                    if (t is not Core.Nbt.NbtCompound c) continue;
+                    var p = c.TryGetString("pattern") ?? (c.TryGet<Core.Nbt.NbtCompound>("pattern", out var inline) ? inline.TryGetString("asset_id") : null);
+                    if (p is null) continue;
+                    p = p[(p.IndexOf(':') + 1)..];
+                    if (p.StartsWith("banner/", StringComparison.Ordinal)) p = p["banner/".Length..];
+                    list.Add((p, c.TryGetString("color") ?? "white"));
+                }
+            }
+            else if (data.TryGet<Core.Nbt.NbtList>("Patterns", out var legacy))
+            {
+                foreach (var t in legacy)
+                {
+                    if (t is not Core.Nbt.NbtCompound c || c.TryGetString("Pattern") is not { } code || !LegacyPatterns.TryGetValue(code, out var p)) continue;
+                    int color = c.TryGet<Core.Nbt.NbtInt>("Color", out var ci) ? ci.Value : 0;
+                    list.Add((p, LegacyDyes[Math.Clamp(color, 0, 15)]));
+                }
+            }
+            return list.Count == 0 ? null : new EntityLook(list, null);
+        }
+        if (state.Path == "decorated_pot" && data.TryGet<Core.Nbt.NbtList>("sherds", out var sherdList))
+        {
+            var sherds = sherdList.OfType<Core.Nbt.NbtString>().Select(s => s.Value).ToList();
+            return sherds.Any(s => s.EndsWith("_pottery_sherd", StringComparison.Ordinal)) ? new EntityLook(null, sherds) : null;
+        }
+        return null;
+    }
+
+    private SKBitmap? Bitmap(string texture)
+    {
+        lock (_entityBitmaps)
+        {
+            if (!_entityBitmaps.TryGetValue(texture, out var bmp))
+            {
+                bmp = _entityPngs.TryGetValue(texture, out var png) ? SKBitmap.Decode(png) : null;
+                _entityBitmaps[texture] = bmp;
+            }
+            return bmp;
+        }
+    }
+
+    /// <summary>Tesela compuesta: capas de la misma zona teñidas y superpuestas por su transparencia (tela del estandarte).</summary>
+    private int CompositeTile(string key, Region r, List<(string Texture, uint Tint)> layers)
+    {
+        var bitmaps = layers.Select(l => (Bmp: Bitmap(l.Texture), l.Tint)).Where(l => l.Bmp is not null).ToList();
+        if (bitmaps.Count == 0) return -1;
+        return AddTile(key, (x, y) =>
+        {
+            float cr = 0, cg = 0, cb = 0, ca = 0;
+            foreach (var (bmp, tint) in bitmaps)
+            {
+                float scale = bmp!.Width / (float)r.RefSize;
+                int sx = Math.Clamp((int)((r.X + (x + 0.5f) * r.W / TileSize) * scale), 0, bmp.Width - 1);
+                int sy = Math.Clamp((int)((r.Y + (y + 0.5f) * r.H / TileSize) * scale), 0, bmp.Height - 1);
+                var p = bmp.GetPixel(sx, sy);
+                float a = p.Alpha / 255f;
+                float tr = ((tint >> 16) & 0xFF) / 255f, tg = ((tint >> 8) & 0xFF) / 255f, tb = (tint & 0xFF) / 255f;
+                cr = cr * (1 - a) + p.Red * tr * a; cg = cg * (1 - a) + p.Green * tg * a; cb = cb * (1 - a) + p.Blue * tb * a;
+                ca += a * (1 - ca);
+            }
+            return new SKColor((byte)Math.Clamp(cr, 0, 255), (byte)Math.Clamp(cg, 0, 255), (byte)Math.Clamp(cb, 0, 255), (byte)Math.Clamp(ca * 255, 0, 255));
+        });
     }
 
     // ------------------------------------------------------------------ utilidades
@@ -251,12 +385,11 @@ public sealed partial class BlockModelLibrary
     private int RegionTile(Region r)
     {
         var key = $"{r.Texture}#{r.X},{r.Y},{r.W},{r.H}{(r.FlipV ? "v" : "")}";
-        if (_tiles.TryGetValue(key, out var existing)) return existing;
-        if (!_entityBitmaps.TryGetValue(r.Texture, out var bmp))
-        {
-            bmp = _entityPngs.TryGetValue(r.Texture, out var png) ? SKBitmap.Decode(png) : null;
-            _entityBitmaps[r.Texture] = bmp;
-        }
+        lock (_tileKinds) if (_tiles.TryGetValue(key, out var existing)) return existing;
+        List<(string Texture, uint Tint)>? layers;
+        lock (_composites) _composites.TryGetValue(r.Texture, out layers);
+        if (layers is not null) return CompositeTile(key, r, layers);
+        var bmp = Bitmap(r.Texture);
         if (bmp is null || r.W <= 0 || r.H <= 0) return -1;
         float scale = bmp.Width / (float)r.RefSize;
         return AddTile(key, (x, y) =>
@@ -292,7 +425,7 @@ public sealed partial class BlockModelLibrary
                 Uvs = [new Vector2(uv[0], uv[1]) / 16f, new Vector2(uv[0], uv[3]) / 16f, new Vector2(uv[2], uv[3]) / 16f, new Vector2(uv[2], uv[1]) / 16f],
                 Tile = tile,
                 Normal = Faces.FromVector(Turn(Faces.ToVector(face), true)),
-                Tint = tint,
+                Tint = region.OwnColor ? 0xFFFFFFu : tint,
                 Kind = KindOf(tile),
             });
         }

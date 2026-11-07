@@ -40,6 +40,12 @@ public class BlockModelTests
             Bin(t + "block/glass.png", Png(SKColors.White, holes: true));
             Bin(t + "block/water_still.png", Png(new SKColor(200, 200, 200, 180)));
             Bin(t + "entity/chest/normal.png", Png(SKColors.SaddleBrown));
+            Bin(t + "entity/banner/banner_base.png", Png(SKColors.White));
+            Bin(t + "entity/banner/base.png", Png(SKColors.White));
+            Bin(t + "entity/banner/stripe_top.png", Png(SKColors.White, holes: true));
+            Bin(t + "entity/decorated_pot/decorated_pot_base.png", Png(SKColors.Peru));
+            Bin(t + "entity/decorated_pot/decorated_pot_side.png", Png(SKColors.Peru));
+            Bin(t + "entity/decorated_pot/angler_pottery_pattern.png", Png(SKColors.DarkRed));
             Text(m + "block/cube.json", Cube);
             Text(m + "block/cube_all.json", """{"parent":"block/cube","textures":{"down":"#all","up":"#all","north":"#all","south":"#all","west":"#all","east":"#all"}}""");
             Text(m + "block/stone.json", """{"parent":"minecraft:block/cube_all","textures":{"all":"minecraft:block/stone"}}""");
@@ -132,6 +138,34 @@ public class BlockModelTests
         Assert.Contains(east.Quads, q => q.Positions.All(p => MathF.Abs(p.X - 1f) < 1e-4f));
         var left = lib.Get(B("chest[facing=south,type=left,waterlogged=false]"))!;
         Assert.Contains(left.Quads, q => q.Positions.Any(p => p.X < 0.01f) && q.Normal == Face.Up); // se une con su pareja
+    }
+
+    [Fact]
+    public void BannerPatternsAndPotSherds_ComeFromBlockEntityData()
+    {
+        var lib = Library();
+        var banner = B("white_banner[rotation=0]");
+        var plain = lib.Get(banner)!;
+        Assert.Same(plain, lib.GetWithData(banner, new Core.Nbt.NbtCompound()));
+        Assert.Contains(plain.Quads, q => q.Tint == 0xF9FFFE); // tela teñida de blanco sin dibujos
+
+        // Formato 1.20.5+ y formato antiguo (código «ts», color 14 = rojo): mismo aspecto.
+        var modern = new Core.Nbt.NbtCompound { ["patterns"] = new Core.Nbt.NbtList(Core.Nbt.NbtTagType.Compound,
+            [new Core.Nbt.NbtCompound { ["pattern"] = new Core.Nbt.NbtString("minecraft:stripe_top"), ["color"] = new Core.Nbt.NbtString("red") }]) };
+        var legacy = new Core.Nbt.NbtCompound { ["Patterns"] = new Core.Nbt.NbtList(Core.Nbt.NbtTagType.Compound,
+            [new Core.Nbt.NbtCompound { ["Pattern"] = new Core.Nbt.NbtString("ts"), ["Color"] = new Core.Nbt.NbtInt(14) }]) };
+        var patterned = lib.GetWithData(banner, modern)!;
+        Assert.NotSame(plain, patterned);
+        Assert.Same(patterned, lib.GetWithData(banner, legacy));
+        // Las dos caras de la tela usan teselas compuestas nuevas, que ya llevan el color (sin tinte).
+        Assert.Equal(2, patterned.Quads.Count(q => q.Tint == 0xFFFFFF && !plain.Quads.Any(p => p.Tile == q.Tile)));
+
+        var pot = B("decorated_pot[cracked=false,facing=north,waterlogged=false]");
+        var sherds = new Core.Nbt.NbtCompound { ["sherds"] = new Core.Nbt.NbtList(Core.Nbt.NbtTagType.String,
+            [new Core.Nbt.NbtString("minecraft:brick"), new Core.Nbt.NbtString("minecraft:brick"), new Core.Nbt.NbtString("minecraft:brick"), new Core.Nbt.NbtString("minecraft:angler_pottery_sherd")]) };
+        var decorated = lib.GetWithData(pot, sherds)!;
+        Assert.NotSame(lib.Get(pot), decorated);
+        Assert.Contains(decorated.Quads, q => q.Normal == Face.North && q.Tile != lib.Get(pot)!.Quads.First(p => p.Normal == Face.North).Tile);
     }
 
     [Fact]

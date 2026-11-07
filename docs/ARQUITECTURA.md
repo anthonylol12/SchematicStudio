@@ -35,10 +35,10 @@ src/
 tools/
   SchematicStudio.Cli             Herramienta de línea de comandos (pruebas y diagnóstico)
 tests/
-  SchematicStudio.Tests           181 pruebas
+  SchematicStudio.Tests           182 pruebas
 ```
 
-Bloques dibujados como entidad (`EntityBlocks.cs`): cofres, cajas de shulker, cabezas, estandartes y vasijas se reconstruyen con cajas y el desplegado estándar de las texturas de entidad (cada zona se copia a una tesela propia; las del cofre, modelo con Y hacia arriba, se invierten en vertical). Carteles y camas tienen modelo de bloque desde 26.x. Pendiente: conducto, estatuas de gólem de cobre y cabeza de dragón.
+Bloques dibujados como entidad (`EntityBlocks.cs`): cofres, cajas de shulker, cabezas, estandartes y vasijas se reconstruyen con cajas y el desplegado estándar de las texturas de entidad (cada zona se copia a una tesela propia; las del cofre, modelo con Y hacia arriba, se invierten en vertical). Los dibujos de los estandartes (`patterns` desde 1.20.5 o `Patterns` con códigos antiguos) y los fragmentos de las vasijas (`sherds`) se leen de la entidad de bloque: `GetWithData` crea un modelo por combinación (teselas compuestas: base teñida + capas teñidas superpuestas por transparencia) y el mallador lo usa en esa posición (`ResolvePositionModels`). Carteles y camas tienen modelo de bloque desde 26.x. Pendiente: conducto, estatuas de gólem de cobre y cabeza de dragón.
 
 ## Modelo interno (`Core/Model`)
 
@@ -179,7 +179,7 @@ Detalles de cada formato:
 - **`Get(BlockState)`** (con caché): elige la variante cuyas propiedades coinciden (o todas las partes multipart cuyas condiciones `when`/`OR`/`AND`/`a|b` se cumplen), resuelve la cadena `parent` (texturas del hijo con prioridad, elementos del primero que los define; también el formato 26.x `{"sprite": …}`), y genera cada cara con el orden de vértices y las coordenadas de textura por defecto de Minecraft, el giro de la cara, la rotación del elemento (con `rescale`) y la del blockstate (primero X y luego Y, alrededor del centro). `cullface` se gira igual.
 - **`BakedModel`:** caras (`BakedQuad`) con tesela, tinte, sombreado, cara que la oculta y si se puede unir; `Occludes` cuando sus 6 lados tienen una cara opaca completa (la hierba también, aunque tenga capa lateral); `CullsSameBlock` para cubos completos y hojas (no se dibujan las caras entre dos iguales). Agua y lava se generan aparte (cubo de 14/16 con la textura `*_still`). Los bloques sin elementos (dibujados como entidad) devuelven null y el mallador usa su caja de color.
 - **Mallador:** vértice de 28 bytes (posición, color = tinte × sombreado, u, v, tesela). Las caras completas de cubos sin girar entran en el mallado voraz con clave (tesela, color, translúcida); al unirlas, las coordenadas de textura salen de la posición con la misma orientación que en Minecraft, y el shader repite la tesela con `fract`. Las caras translúcidas se guardan al final de los índices (`TranslucentStart`).
-- **Dibujo:** primera pasada opaca/recortada (`discard` con alfa < 0,1) y segunda translúcida con mezcla y sin escribir profundidad. El atlas se sube una vez (filtro «nearest»).
+- **Dibujo:** primera pasada opaca/recortada (`discard` con alfa < 0,1) y segunda translúcida con mezcla y sin escribir profundidad. En la translúcida, las secciones se dibujan de lejos a cerca y, dentro de cada una, las caras se ordenan por distancia a la cámara (`SortTranslucent`, solo cuando la cámara se ha movido medio bloque; se vuelven a subir solo esos índices). El atlas se sube una vez (filtro «nearest»).
 
 ## Compatibilidad con el juego (comprobada en servidores reales)
 

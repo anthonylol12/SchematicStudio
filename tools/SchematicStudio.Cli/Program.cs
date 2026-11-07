@@ -483,10 +483,13 @@ static int ModelsReport(string[] states)
     Console.WriteLine($"{lib.Source}: {lib.BlockStateCount} bloques, {lib.ModelCount} modelos, {lib.TileCount} teselas");
     if (states.Length > 0)
     {
-        foreach (var s in states)
+        foreach (var s in states.Where(x => !x.StartsWith("--")))
         {
             var m = lib.Get(BlockState.Parse(s));
             Console.WriteLine($"  {s}: {(m is null ? "SIN MODELO" : $"{m.Quads.Count} caras, ocluye={m.Occludes}")}");
+            if (m is not null && states.Contains("--quads"))
+                foreach (var q in m.Quads)
+                    Console.WriteLine($"     {q.Normal,-5} tesela {q.Tile,4} {q.Kind,-11} y {q.Positions.Min(p => p.Y):0.###}..{q.Positions.Max(p => p.Y):0.###}  x {q.Positions.Min(p => p.X):0.###}..{q.Positions.Max(p => p.X):0.###}  z {q.Positions.Min(p => p.Z):0.###}..{q.Positions.Max(p => p.Z):0.###}");
         }
         return 0;
     }
@@ -533,6 +536,24 @@ static int Showcase(string output)
     s.SetBlock(12, 1, 3, BlockState.Parse("oak_sign[rotation=0,waterlogged=false]"));
     s.SetBlock(12, 1, 5, BlockState.Parse("red_bed[facing=south,occupied=false,part=foot]"));
     s.SetBlock(12, 1, 6, BlockState.Parse("red_bed[facing=south,occupied=false,part=head]"));
+    // Dibujos de estandartes (formato 1.20.5+) y fragmentos de vasija, guardados en la entidad de bloque.
+    SchematicStudio.Core.Nbt.NbtCompound Pattern(string p, string c) => new() { ["pattern"] = new SchematicStudio.Core.Nbt.NbtString("minecraft:" + p), ["color"] = new SchematicStudio.Core.Nbt.NbtString(c) };
+    void Patterns(int x, int y, int z, string id, params SchematicStudio.Core.Nbt.NbtCompound[] list) =>
+        s.BlockEntities.Add(new BlockEntityData(new Int3(x, y, z), id, new SchematicStudio.Core.Nbt.NbtCompound { ["patterns"] = new SchematicStudio.Core.Nbt.NbtList(SchematicStudio.Core.Nbt.NbtTagType.Compound, list) }));
+    Patterns(14, 1, 3, "minecraft:banner", Pattern("stripe_top", "black"), Pattern("cross", "yellow"));
+    Patterns(14, 1, 5, "minecraft:banner", Pattern("creeper", "lime"), Pattern("border", "black"));
+    Patterns(18, 3, 1, "minecraft:banner", Pattern("half_horizontal", "blue"), Pattern("circle", "red"));
+    Patterns(18, 3, 7, "minecraft:banner", Pattern("triangles_bottom", "red"), Pattern("skull", "white"));
+    s.BlockEntities.Add(new BlockEntityData(new Int3(16, 1, 12), "minecraft:decorated_pot", new SchematicStudio.Core.Nbt.NbtCompound
+    {
+        ["sherds"] = new SchematicStudio.Core.Nbt.NbtList(SchematicStudio.Core.Nbt.NbtTagType.String,
+            [new SchematicStudio.Core.Nbt.NbtString("minecraft:heart_pottery_sherd"), new SchematicStudio.Core.Nbt.NbtString("minecraft:skull_pottery_sherd"),
+             new SchematicStudio.Core.Nbt.NbtString("minecraft:prize_pottery_sherd"), new SchematicStudio.Core.Nbt.NbtString("minecraft:angler_pottery_sherd")]),
+    }));
+    // Agua y cristal tintado para comprobar el orden de lo translúcido.
+    for (int x = 8; x < 13; x++) for (int z = 9; z < 13; z++) s.SetBlock(x, 1, z, BlockState.Parse("water[level=0]"));
+    string[] glass = ["red", "lime", "blue", "yellow"];
+    for (int i = 0; i < 4; i++) s.SetBlock(9 + i, 2, 10, BlockState.Parse($"{glass[i]}_stained_glass"));
     var db = LoadDb();
     var version = db.ForDataVersion(s.DataVersion)!;
     var plan = SchematicStudio.FormatConverter.SchematicExporter.Plan(new SchematicStudio.FormatConverter.ExportRequest

@@ -10,4 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="..\SchematicStudio.Core\SchematicStudio.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SchematicStudio.Tests" />
+  </ItemGroup>
 </Project>

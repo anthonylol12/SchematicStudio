@@ -23,6 +23,11 @@ internal sealed unsafe class SchematicGlSurface : OpenGlControlBase
         public uint Vao, Vbo, Ebo;
         public int IndexCount;
         public int TranslucentStart;
+        public Vector3 Center;
+        // Caras translúcidas: índices y centros (para ordenarlas de lejos a cerca cuando se mueve la cámara).
+        public uint[]? TranslucentIndices;
+        public Vector3[]? QuadCenters;
+        public Vector3 SortedFrom = new(float.NaN);
     }
 
     private readonly ConcurrentQueue<(int Generation, SectionMesh Mesh)> _pendingUploads = new();
@@ -156,11 +161,12 @@ internal sealed unsafe class SchematicGlSurface : OpenGlControlBase
         g.Enable(EnableCap.Blend);
         g.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
         g.DepthMask(false);
-        foreach (var mesh in _meshes.Values)
+        var eye = Camera.Position;
+        foreach (var mesh in _meshes.Values.Where(m => m.IndexCount > m.TranslucentStart).OrderByDescending(m => Vector3.DistanceSquared(m.Center, eye)))
         {
             int count = mesh.IndexCount - mesh.TranslucentStart;
-            if (count <= 0) continue;
             g.BindVertexArray(mesh.Vao);
+            SortTranslucent(mesh, eye);
             g.DrawElements(PrimitiveType.Triangles, (uint)count, DrawElementsType.UnsignedInt, (void*)(mesh.TranslucentStart * sizeof(uint)));
         }
         g.DepthMask(true);
@@ -200,6 +206,23 @@ internal sealed unsafe class SchematicGlSurface : OpenGlControlBase
             g.BufferData<uint>(BufferTargetARB.ElementArrayBuffer, item.Mesh.Indices, BufferUsageARB.StaticDraw);
             ConfigureAttributes();
             g.BindVertexArray(0);
+            gpu.Center = new Vector3(item.Mesh.Section.X, item.Mesh.Section.Y, item.Mesh.Section.Z) * SectionMeshBuilder.SectionSize + new Vector3(SectionMeshBuilder.SectionSize / 2f);
+            int tCount = item.Mesh.Indices.Length - item.Mesh.TranslucentStart;
+            if (tCount > 0)
+            {
+                gpu.TranslucentIndices = item.Mesh.Indices[item.Mesh.TranslucentStart..];
+                gpu.QuadCenters = new Vector3[tCount / 6];
+                for (int q = 0; q < gpu.QuadCenters.Length; q++)
+                {
+                    var c = Vector3.Zero;
+                    foreach (int k in new[] { 0, 1, 2, 5 })
+                    {
+                        var v = item.Mesh.Vertices[gpu.TranslucentIndices[q * 6 + k]];
+                        c += new Vector3(v.X, v.Y, v.Z);
+                    }
+                    gpu.QuadCenters[q] = c / 4;
+                }
+            }
             _meshes[item.Mesh.Section] = gpu;
         }
     }
@@ -214,6 +237,27 @@ internal sealed unsafe class SchematicGlSurface : OpenGlControlBase
         g.VertexAttribPointer(1, 4, VertexAttribPointerType.UnsignedByte, true, stride, (void*)12);
         g.EnableVertexAttribArray(2);
         g.VertexAttribPointer(2, 3, VertexAttribPointerType.Float, false, stride, (void*)16);
+    }
+
+    /// <summary>
+    /// Ordena las caras translúcidas de una sección de la más lejana a la más cercana (como hace Minecraft), para que el agua
+    /// y el cristal tintado se mezclen en el orden correcto. Solo se reordena cuando la cámara se ha movido medio bloque.
+    /// </summary>
+    private void SortTranslucent(GpuMesh mesh, Vector3 eye)
+    {
+        if (mesh.QuadCenters is not { } centers || mesh.TranslucentIndices is not { } source) return;
+        if (Vector3.DistanceSquared(mesh.SortedFrom, eye) < 0.25f) return;
+        mesh.SortedFrom = eye;
+        var order = new int[centers.Length];
+        var keys = new float[centers.Length];
+        for (int i = 0; i < order.Length; i++) { order[i] = i; keys[i] = -Vector3.DistanceSquared(centers[i], eye); }
+        Array.Sort(keys, order);
+        var sorted = new uint[source.Length];
+        for (int i = 0; i < order.Length; i++) Array.Copy(source, order[i] * 6, sorted, i * 6, 6);
+        var g = _gl!;
+        g.BindBuffer(BufferTargetARB.ElementArrayBuffer, mesh.Ebo);
+        fixed (uint* p = sorted)
+            g.BufferSubData(BufferTargetARB.ElementArrayBuffer, (nint)(mesh.TranslucentStart * sizeof(uint)), (nuint)(sorted.Length * sizeof(uint)), p);
     }
 
     /// <summary>Sube el atlas a la GPU cuando cambia (texturas de 16×16 sin suavizado, como en el juego).</summary>

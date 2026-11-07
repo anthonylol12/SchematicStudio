@@ -201,6 +201,8 @@ public sealed class SchematicViewport : Panel
         }
         var appearance = _appearance;
         var models = _models;
+        var positioned = models is not null && BlockModelProvider.Library is { } plib ? SectionMeshBuilder.ResolvePositionModels(s, models, plib) : null;
+        if (models is not null && BlockModelProvider.Library is { } atlasLib) _surface.AtlasVersion = atlasLib.AtlasVersion;
         int size = SectionMeshBuilder.SectionSize;
         var sections = new HashSet<Int3>();
         foreach (var p in positions)
@@ -223,7 +225,7 @@ public sealed class SchematicViewport : Panel
             try
             {
                 foreach (var section in sections)
-                    _surface.EnqueueMesh(generation, SectionMeshBuilder.Build(s, appearance, section, hidden, models: models)); // incluidas las vacías
+                    _surface.EnqueueMesh(generation, SectionMeshBuilder.Build(s, appearance, section, hidden, models: models, positionModels: positioned)); // incluidas las vacías
             }
             finally { _meshBuildRunning = false; }
         });
@@ -298,6 +300,8 @@ public sealed class SchematicViewport : Panel
         _surface.AtlasPixels = library?.AtlasPixels;
         _surface.AtlasVersion = library?.AtlasVersion ?? 0;
         var models = _models;
+        var positioned = models is not null && BlockModelProvider.Library is { } plib ? SectionMeshBuilder.ResolvePositionModels(schematic, models, plib) : null;
+        if (models is not null && BlockModelProvider.Library is { } atlasLib) _surface.AtlasVersion = atlasLib.AtlasVersion;
         var hiddenPositions = _hiddenPositions;
         var cts = new CancellationTokenSource();
         _meshCts = cts;
@@ -320,7 +324,7 @@ public sealed class SchematicViewport : Panel
                 var options = new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1) };
                 Parallel.ForEach(sections, options, section =>
                 {
-                    var mesh = SectionMeshBuilder.Build(schematic, appearance, section, hiddenPositions, models: models);
+                    var mesh = SectionMeshBuilder.Build(schematic, appearance, section, hiddenPositions, models: models, positionModels: positioned);
                     Interlocked.Add(ref faces, mesh.FaceCount);
                     if (!mesh.IsEmpty) _surface.EnqueueMesh(generation, mesh);
                 });
