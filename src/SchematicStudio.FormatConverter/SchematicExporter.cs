@@ -31,6 +31,52 @@ public static class ExportFormatInfo
         _ => ".nbt",
     };
 
+    /// <summary>
+    /// Nombre de archivo propuesto al exportar, seguro para cargarlo desde el juego: WorldEdit toma lo
+    /// que va tras el último punto como extensión (`//schem load casa_1.12.2` falla con «Invalid file
+    /// extension») y separa los argumentos por espacios; `/place template` solo admite minúsculas.
+    /// Por eso solo se dejan letras, números, '_' y '-', y la versión se escribe con guiones (1-12-2).
+    /// </summary>
+    public static string SuggestedFileName(string baseName, string versionId, ExportFormat format)
+    {
+        static string Clean(string s)
+        {
+            var sb = new System.Text.StringBuilder(s.Length);
+            foreach (var c in s.Normalize(System.Text.NormalizationForm.FormD))
+            {
+                if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.NonSpacingMark) continue;
+                if (c is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '_') sb.Append(c);
+                else if (c is '-' or '.') sb.Append('-');
+                else sb.Append('_');
+            }
+            return sb.ToString().Trim('_', '-');
+        }
+        var name = Clean(baseName);
+        if (name.Length == 0) name = "construccion";
+        var file = $"{name}_{Clean(versionId)}";
+        if (format == ExportFormat.StructureNbt) file = file.ToLowerInvariant();
+        return file + Extension(format);
+    }
+
+    /// <summary>Cómo cargar en el juego el archivo exportado (para el registro).</summary>
+    public static string LoadInstructions(ExportFormat format, string filePath)
+    {
+        var file = System.IO.Path.GetFileName(filePath);
+        var spaces = file.Contains(' ')
+            ? " El nombre tiene espacios: cámbialos por '_' antes de cargarlo, o WorldEdit no lo encontrará."
+            : "";
+        return format switch
+        {
+            ExportFormat.SpongeV3 or ExportFormat.SpongeV2 or ExportFormat.McEdit =>
+                $"Para cargarlo con WorldEdit: copia el archivo a plugins/WorldEdit/schematics (servidor) o config/worldedit/schematics (Forge/Fabric) " +
+                $"y escribe «//schem load {file}» (con la extensión) y después «//paste»." + spaces +
+                (format == ExportFormat.McEdit ? " Con Schematica: cópialo a .minecraft/schematics." : ""),
+            ExportFormat.Litematica => "Para cargarlo con Litematica: cópialo a .minecraft/schematics y ábrelo desde el menú de Litematica (Load Schematics).",
+            _ => $"Para cargarlo: cópialo a <mundo>/generated/minecraft/structures y usa un bloque de estructuras (modo Load, nombre «{System.IO.Path.GetFileNameWithoutExtension(file)}») " +
+                 $"o «/place template minecraft:{System.IO.Path.GetFileNameWithoutExtension(file)}».",
+        };
+    }
+
     public static string DisplayName(ExportFormat f) => f switch
     {
         ExportFormat.SpongeV3 => ".schem — Sponge v3 (WorldEdit 7.3+, FAWE)",

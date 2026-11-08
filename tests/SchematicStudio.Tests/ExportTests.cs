@@ -317,3 +317,30 @@ public class ExportRoundTripTests
         Assert.Equal("east", final.GetBlock(0, 0, 2).Properties["facing"]);
     }
 }
+
+public class ExportFileNameTests
+{
+    [Theory]
+    // WorldEdit 6 (1.12.2) toma lo que va tras el último punto como extensión: «tree01_1.12.2» fallaba.
+    [InlineData("tree01", "1.12.2", ExportFormat.McEdit, "tree01_1-12-2.schematic")]
+    [InlineData("Mi casa ñandú", "1.21.11", ExportFormat.SpongeV3, "Mi_casa_nandu_1-21-11.schem")]
+    [InlineData("Torre.v2", "26.4-snapshot-7", ExportFormat.Litematica, "Torre-v2_26-4-snapshot-7.litematic")]
+    [InlineData("Castillo Grande", "1.20.1", ExportFormat.StructureNbt, "castillo_grande_1-20-1.nbt")]
+    [InlineData("???", "1.12.2", ExportFormat.McEdit, "construccion_1-12-2.schematic")]
+    public void SuggestedNameIsSafeForWorldEditAndPlaceTemplate(string name, string version, ExportFormat format, string expected)
+    {
+        var file = ExportFormatInfo.SuggestedFileName(name, version, format);
+        Assert.Equal(expected, file);
+        var stem = Path.GetFileNameWithoutExtension(file);
+        Assert.DoesNotContain('.', stem);
+        Assert.DoesNotContain(' ', file);
+    }
+
+    [Fact]
+    public void LoadInstructionsUseFullFileName()
+    {
+        var text = ExportFormatInfo.LoadInstructions(ExportFormat.McEdit, @"C:\x\tree01_1-12-2.schematic");
+        Assert.Contains("//schem load tree01_1-12-2.schematic", text);
+        Assert.Contains("/place template minecraft:casa_1-20-1", ExportFormatInfo.LoadInstructions(ExportFormat.StructureNbt, "casa_1-20-1.nbt"));
+    }
+}

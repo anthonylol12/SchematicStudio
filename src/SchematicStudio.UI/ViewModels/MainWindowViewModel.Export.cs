@@ -46,7 +46,7 @@ public sealed partial class MainWindowViewModel
     public string SuggestedExportName(ExportFormat format, GameVersion target)
     {
         var name = Path.GetFileNameWithoutExtension(CurrentSchematic?.SourcePath) ?? CurrentSchematic?.Name ?? "construccion";
-        return $"{name}_{target.Id}{ExportFormatInfo.Extension(format)}";
+        return ExportFormatInfo.SuggestedFileName(name, target.Id, format);
     }
 
     /// <summary>Prepara y valida la exportación (en segundo plano). No escribe nada.</summary>
@@ -79,6 +79,7 @@ public sealed partial class MainWindowViewModel
             Log(result.Verified ? LogLevel.Info : LogLevel.Error,
                 $"Exportado {result.Path} ({ExportFormatInfo.DisplayName(plan.Request.Format)}, Minecraft {plan.Request.TargetVersion.Id}, {result.FileSize / 1024.0:N0} KB). " +
                 (result.Verified ? "Verificación correcta." : $"La verificación encontró {result.Mismatches:N0} diferencias."));
+            if (result.Verified) Log(LogLevel.Info, ExportFormatInfo.LoadInstructions(plan.Request.Format, result.Path));
             if (result.BackupPath is not null) Log(LogLevel.Info, $"El archivo existente se guardó como copia de seguridad: {result.BackupPath}");
             StatusText = result.Verified ? $"Exportado y verificado: {Path.GetFileName(result.Path)}" : "Exportado con diferencias: revisa el registro.";
             return result;
