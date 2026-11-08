@@ -92,7 +92,7 @@ public static class ExportFormatInfo
         {
             ExportFormat.SpongeV3 or ExportFormat.SpongeV2 or ExportFormat.McEdit =>
                 $"Para cargarlo con WorldEdit: copia el archivo a plugins/WorldEdit/schematics (servidor) o config/worldedit/schematics (Forge/Fabric) " +
-                $"y escribe «//schem load {file}» (con la extensión) y después «//paste»." + spaces +
+                $"y escribe «//schem load {file}» (con la extensión) y después «//paste -a» (la -a evita pegar el aire y borrar el terreno)." + spaces +
                 (format == ExportFormat.McEdit ? " Con Schematica: cópialo a .minecraft/schematics." : ""),
             ExportFormat.Litematica => "Para cargarlo con Litematica: cópialo a .minecraft/schematics y ábrelo desde el menú de Litematica (Load Schematics).",
             _ => $"Para cargarlo: cópialo a <mundo>/generated/minecraft/structures y usa un bloque de estructuras (modo Load, nombre «{System.IO.Path.GetFileNameWithoutExtension(file)}») " +
