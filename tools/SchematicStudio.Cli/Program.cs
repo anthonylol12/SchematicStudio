@@ -31,6 +31,7 @@ return args[0] switch
     "verifylegacy" when args.Length >= 6 => Legacy112.Verify(args[1], args[2], int.Parse(args[3]), int.Parse(args[4]), int.Parse(args[5])),
     "shapecheck" when args.Length >= 3 => ShapeCheck(args[1], args[2]),
     "showcase" when args.Length >= 2 => Showcase(args[1]),
+    "demo" when args.Length >= 2 => DemoExport(args[1]),
     "validate" when args.Length >= 2 => Validate(args[1..]),
     "transform" when args.Length >= 3 => Transform(args[1..]),
     "orientset" when args.Length >= 3 => OrientSet(args[1], int.Parse(args[2])),
@@ -610,5 +611,20 @@ static int ShapeCheck(string expectedPath, string actualPath)
     }
     foreach (var (k, (ok, total)) in stats) Console.WriteLine($"  {k,-10} {ok,8:N0} de {total,8:N0} correctos ({100.0 * ok / Math.Max(1, total):0.0} %)");
     foreach (var (k, v) in examples.OrderByDescending(kv => kv.Value).Take(14)) Console.WriteLine($"    {v,7:N0}  {k}");
+    return 0;
+}
+
+// demo <salida.schem>: casa de ejemplo para la guía.
+static int DemoExport(string output)
+{
+    var s = DemoHouse.Build();
+    var db = LoadDb();
+    var version = db.ForDataVersion(s.DataVersion)!;
+    var plan = SchematicStudio.FormatConverter.SchematicExporter.Plan(new SchematicStudio.FormatConverter.ExportRequest
+    {
+        Source = s, SourceVersion = version, TargetVersion = version, Format = SchematicStudio.FormatConverter.ExportFormat.SpongeV3,
+    }, db);
+    var result = SchematicStudio.FormatConverter.SchematicExporter.Export(plan, output);
+    Console.WriteLine($"{Path.GetFileName(result.Path)} · {(result.Verified ? "VERIFICADO" : "DIFERENCIAS")}");
     return 0;
 }
