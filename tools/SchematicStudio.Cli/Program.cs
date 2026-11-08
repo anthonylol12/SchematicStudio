@@ -364,12 +364,19 @@ static int Export(string[] a)
     var format = Enum.Parse<SchematicStudio.FormatConverter.ExportFormat>(Option(a, "--format") ?? "SpongeV3", ignoreCase: true);
     var output = Option(a, "--out") ?? throw new ArgumentException("Falta --out.");
     var source = Option(a, "--from") is { } f ? db.Find(f)! : db.ForDataVersion(s.DataVersion)!;
+    // --origin x,y,z: punto de pegado relativo a la esquina de la construcción.
+    if (Option(a, "--origin") is { } o)
+    {
+        var p = o.Split(',').Select(int.Parse).ToArray();
+        s.Origin = new Int3(p[0], p[1], p[2]);
+    }
     var request = new SchematicStudio.FormatConverter.ExportRequest
     {
         Source = s, SourceVersion = source, TargetVersion = target, Format = format,
         IncludeAir = !a.Contains("--no-air"),
         ApproximateUnmatched = !a.Contains("--no-approx"),
-        ConversionOptions = new ConversionOptions { MinSimilarity = double.Parse(Option(a, "--min") ?? "60") / 100, Rules = SubstitutionRuleSet.Load() },
+        // --rules archivo.json: reglas de sustitución (por defecto, las del usuario).
+        ConversionOptions = new ConversionOptions { MinSimilarity = double.Parse(Option(a, "--min") ?? "60") / 100, Rules = SubstitutionRuleSet.Load(Option(a, "--rules")) },
     };
     var sw = Stopwatch.StartNew();
     var plan = SchematicStudio.FormatConverter.SchematicExporter.Plan(request, db);

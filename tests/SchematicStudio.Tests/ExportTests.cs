@@ -367,3 +367,19 @@ public class LegacyOrientationTests
         Assert.Equal((id, data), (legacy.Id, legacy.Data));
     }
 }
+
+public class BlockEntityCarrierTests
+{
+    [Theory]
+    [InlineData("minecraft:shelf", "spruce_planks", false)]   // estante sustituido por tablones: su contenido sobra
+    [InlineData("minecraft:shelf", "spruce_shelf", true)]
+    [InlineData("minecraft:sign", "oak_sign", true)]          // cartel de abeto → de roble: el texto se conserva
+    [InlineData("minecraft:barrel", "chest", true)]
+    [InlineData("Chest", "chest", true)]                      // ids legacy
+    [InlineData("MobSpawner", "spawner", true)]
+    [InlineData("minecraft:chiseled_bookshelf", "bookshelf", false)]
+    [InlineData("minecraft:decorated_pot", "flower_pot", true)]
+    [InlineData("minecraft:skull", "player_head", true)]
+    public void KeepsBlockEntityOnlyIfTheBlockCanHoldIt(string id, string block, bool expected) =>
+        Assert.Equal(expected, BlockEntityCarriers.Fits(id, block));
+}

@@ -18,6 +18,29 @@ public enum ExportFormat
     StructureNbt,
 }
 
+public static class BlockEntityCarriers
+{
+    /// <summary>Partes de nombre de los bloques que pueden guardar contenido (entidad de bloque) en alguna versión.</summary>
+    private static readonly string[] Patterns =
+    [
+        "chest", "sign", "banner", "skull", "head", "bed", "spawner", "shulker_box", "flower_pot", "furnace", "smoker",
+        "dispenser", "dropper", "hopper", "brewing_stand", "enchanting_table", "beacon", "jukebox", "note_block",
+        "command_block", "structure_block", "comparator", "daylight_detector", "end_portal", "end_gateway", "moving_piston",
+        "barrel", "lectern", "campfire", "bell", "beehive", "bee_nest", "conduit", "jigsaw", "sculk", "bookshelf",
+        "decorated_pot", "crafter", "vault", "shelf", "creaking_heart", "suspicious_", "trapped_chest", "copper_golem",
+    ];
+
+    public static bool Fits(string blockEntityId, string blockPath)
+    {
+        var id = blockEntityId.Contains(':') ? blockEntityId[(blockEntityId.IndexOf(':') + 1)..] : blockEntityId;
+        id = id.ToLowerInvariant();
+        if (id.Length > 0 && blockPath.Contains(id, StringComparison.Ordinal)) return true;
+        // Un estante de cofre «chiseled_bookshelf» sí guarda libros, pero una librería normal no.
+        if (blockPath == "bookshelf") return false;
+        return Patterns.Any(p => blockPath.Contains(p, StringComparison.Ordinal));
+    }
+}
+
 public static class ExportFormatInfo
 {
     public static IReadOnlyList<ExportFormat> All { get; } =
@@ -241,9 +264,11 @@ public static class SchematicExporter
 
         // 2b) Entidades de bloque cuyo bloque se exporta como aire o vacío (p. ej. un estante que no existe en la
         // versión de destino): el juego las ignoraría o las dejaría huérfanas, así que no se escriben.
+        // También las de un bloque sustituido por otro que no puede tener contenido (un estante → tablones).
         var orphanBlockEntities = prepared.BlockEntities
             .Where(be => prepared.Contains(be.Position.X, be.Position.Y, be.Position.Z) &&
-                         palette[prepared.GetPaletteIndex(be.Position.X, be.Position.Y, be.Position.Z)] is not { IsAir: false })
+                         (palette[prepared.GetPaletteIndex(be.Position.X, be.Position.Y, be.Position.Z)] is not { IsAir: false } target ||
+                          !BlockEntityCarriers.Fits(be.Id, target.Path)))
             .ToList();
         if (orphanBlockEntities.Count > 0)
         {
@@ -301,7 +326,7 @@ public static class SchematicExporter
                               string.Join(", ", lost.OrderByDescending(kv => kv.Value).Take(12).Select(kv => $"{Short(kv.Key)} ({kv.Value:N0})")) +
                               (lost.Count > 12 ? "…" : "") + ". Puedes elegirles un sustituto en «Conversiones».");
         if (orphanBlockEntities.Count > 0)
-            plan.Warnings.Add($"{orphanBlockEntities.Count:N0} entidades de bloque (contenido de cofres, carteles...) no se exportan porque su bloque se exporta como aire o vacío: " +
+            plan.Warnings.Add($"{orphanBlockEntities.Count:N0} entidades de bloque (contenido de cofres, carteles...) no se exportan porque su bloque se exporta como aire o se sustituye por uno que no puede guardarlas: " +
                               string.Join(", ", orphanBlockEntities.GroupBy(b => Short(b.Id)).OrderByDescending(g => g.Count()).Take(8).Select(g => $"{g.Key} ({g.Count()})")) + ".");
         if (approximated.Count > 0)
             plan.Warnings.Add($"Propiedades que no se pueden representar con IDs legacy (se usa la variante más cercana): {string.Join(", ", approximated.Take(15))}{(approximated.Count > 15 ? "…" : "")}.");
