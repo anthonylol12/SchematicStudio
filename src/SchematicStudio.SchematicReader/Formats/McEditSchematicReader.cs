@@ -82,11 +82,12 @@ public sealed class McEditSchematicReader : ISchematicFormatReader
                  $"a partir de los vecinos las conexiones de vallas, paneles, muros y redstone, la forma de las escaleras y los cofres dobles ({shaped:N0} bloques), " +
                  "como hace el juego. Algunos detalles que dependen del entorno (p. ej. muros altos) se aproximan.");
 
-        // WorldEdit: esquina mínima = WEOrigin + WEOffset; el origen (WEOrigin) es el punto de pegado.
+        // WorldEdit: WEOrigin = esquina mínima de la región en el mundo; WEOffset = esquina mínima − origen,
+        // así que el punto de pegado en el mundo es WEOrigin − WEOffset.
         if (root.TryGetInt("WEOffsetX") is int ox && root.TryGetInt("WEOffsetY") is int oy && root.TryGetInt("WEOffsetZ") is int oz)
             schem.Origin = new Int3(-ox, -oy, -oz);
         if (root.TryGetInt("WEOriginX") is int gx && root.TryGetInt("WEOriginY") is int gy && root.TryGetInt("WEOriginZ") is int gz)
-            schem.WorldOrigin = new Int3(gx, gy, gz);
+            schem.WorldOrigin = new Int3(gx, gy, gz) + schem.Origin;
 
         if (root.TryGet<NbtList>("TileEntities", out var tes))
         {

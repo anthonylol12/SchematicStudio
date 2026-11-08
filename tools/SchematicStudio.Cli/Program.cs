@@ -26,6 +26,7 @@ return args[0] switch
     "dumpchunk" when args.Length >= 4 => DumpChunk(args[1], int.Parse(args[2]), int.Parse(args[3])),
     "dumpnbt" when args.Length >= 2 => DumpNbt(args[1]),
     "legacyids" when args.Length >= 2 => LegacyIds(args[1]),
+    "findlegacy" when args.Length >= 9 => FindLegacy(args[1], int.Parse(args[2]), args[3..].Select(int.Parse).ToArray()),
     "compare" when args.Length >= 3 => CompareFiles(args[1], args[2]),
     "models" => ModelsReport(args[1..]),
     "legacyplace" when args.Length >= 6 => Legacy112.Place(args[1], int.Parse(args[2]), int.Parse(args[3]), int.Parse(args[4]), args[5]),
@@ -88,6 +89,24 @@ static int CompareFiles(string expectedPath, string actualPath)
 }
 
 // Diagnóstico: estructura de un archivo NBT cualquiera (o de una entrada dentro de un .jar: ruta.jar!interna).
+/// <summary>Busca un id legacy en una caja de un mundo 1.12 (x0 y0 z0 x1 y1 z1) y muestra sus límites.</summary>
+static int FindLegacy(string worldDir, int id, int[] b)
+{
+    var world = new AnvilWorld(Path.Combine(worldDir, "region"));
+    int n = 0, minX = int.MaxValue, minY = int.MaxValue, minZ = int.MaxValue, maxX = int.MinValue, maxY = int.MinValue, maxZ = int.MinValue;
+    for (int y = b[1]; y <= b[4]; y++)
+    for (int z = b[2]; z <= b[5]; z++)
+    for (int x = b[0]; x <= b[3]; x++)
+    {
+        if (world.GetLegacy(x, y, z) is not { } l || l.Id != id) continue;
+        n++;
+        minX = Math.Min(minX, x); minY = Math.Min(minY, y); minZ = Math.Min(minZ, z);
+        maxX = Math.Max(maxX, x); maxY = Math.Max(maxY, y); maxZ = Math.Max(maxZ, z);
+    }
+    Console.WriteLine(n == 0 ? "ninguno" : $"{n} bloques id {id} entre ({minX},{minY},{minZ}) y ({maxX},{maxY},{maxZ})");
+    return 0;
+}
+
 /// <summary>Histograma id:data de un .schematic legacy tal como lo leería WorldEdit 6.</summary>
 static int LegacyIds(string path)
 {

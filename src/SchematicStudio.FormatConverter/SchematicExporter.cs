@@ -504,9 +504,13 @@ public static class SchematicExporter
             problems++;
         }
         bool storesWorld = format is ExportFormat.SpongeV2 or ExportFormat.McEdit || format == ExportFormat.SpongeV3 && expected.WorldOrigin is not null;
-        if (storesWorld && (read.WorldOrigin ?? Int3.Zero) != (expected.WorldOrigin ?? Int3.Zero))
+        // La posición se ajusta a la altura del mundo de destino al escribir (ver WorldHeight.Fit).
+        var expectedWorld = SchematicStudio.SchematicWriter.WorldHeight.Fit(expected,
+            format == ExportFormat.McEdit ? 0 : plan.WriterInput.DataVersion)
+            ?? (format == ExportFormat.McEdit ? expected.Origin : null); // .schematic sin posición: esquina en (0, 0, 0)
+        if (storesWorld && (read.WorldOrigin ?? Int3.Zero) != (expectedWorld ?? Int3.Zero))
         {
-            notes.Add($"Posición en el mundo distinta: se leyó ({read.WorldOrigin}) y se esperaba ({expected.WorldOrigin}).");
+            notes.Add($"Posición en el mundo distinta: se leyó ({read.WorldOrigin}) y se esperaba ({expectedWorld}).");
             problems++;
         }
         return problems;

@@ -55,8 +55,10 @@ public static class McEditSchematicWriter
             entities.Add(tag);
         }
 
-        // WorldEdit: WEOrigin = posición del origen en el mundo; WEOffset = esquina mínima − origen.
-        var wo = s.WorldOrigin ?? new Core.Model.Int3(0, 0, 0);
+        // WorldEdit (lector y escritor de MCEdit): WEOrigin = esquina MÍNIMA de la región en el mundo y
+        // WEOffset = esquina mínima − origen. WorldEdit 6 recorta la región a Y 0–255: si la esquina queda fuera,
+        // la construcción se pega aplastada en una capa. Sin posición en el mundo, la esquina es (0, 0, 0).
+        var wo = WriterHelpers.WorldOriginFor(s, 0) is { } w ? w - s.Origin : new Core.Model.Int3(0, 0, 0); // .schematic = 1.12.2 o anterior
         var root = new NbtCompound
         {
             ["Width"] = new NbtShort(unchecked((short)s.Width)),

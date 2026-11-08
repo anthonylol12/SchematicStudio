@@ -88,7 +88,7 @@ public static class SpongeSchematicWriter
         {
             // v3: Offset = esquina mínima − origen; posición del origen en el mundo en Metadata.WorldEdit.Origin.
             schem["Offset"] = new NbtIntArray([minusOrigin.X, minusOrigin.Y, minusOrigin.Z]);
-            if (s.WorldOrigin is { } wo)
+            if (WriterHelpers.WorldOriginFor(s, input.DataVersion) is { } wo)
                 metadata["WorldEdit"] = new NbtCompound
                 {
                     ["Origin"] = new NbtIntArray([wo.X, wo.Y, wo.Z]),
@@ -98,7 +98,7 @@ public static class SpongeSchematicWriter
         else
         {
             // v2: Offset = esquina mínima en el mundo; WEOffset = esquina mínima − origen.
-            var min = (s.WorldOrigin ?? Int3.Zero) + minusOrigin;
+            var min = (WriterHelpers.WorldOriginFor(s, input.DataVersion) ?? Int3.Zero) + minusOrigin;
             schem["Offset"] = new NbtIntArray([min.X, min.Y, min.Z]);
             metadata["WEOffsetX"] = new NbtInt(minusOrigin.X);
             metadata["WEOffsetY"] = new NbtInt(minusOrigin.Y);

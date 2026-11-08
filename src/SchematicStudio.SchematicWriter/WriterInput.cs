@@ -29,6 +29,9 @@ public sealed class WriterInput
 
 internal static class WriterHelpers
 {
+    /// <summary>Ver <see cref="WorldHeight.Fit"/>.</summary>
+    public static Core.Model.Int3? WorldOriginFor(Core.Model.Schematic s, int dataVersion) => WorldHeight.Fit(s, dataVersion);
+
     private static readonly string[] PositionKeys = ["x", "y", "z", "id", "Id", "Pos"];
 
     /// <summary>Datos de la entidad de bloque sin las claves de posición/identificador (cada formato las escribe a su manera).</summary>
@@ -77,5 +80,25 @@ internal static class WriterHelpers
     {
         if (s.Width > ushort.MaxValue || s.Height > ushort.MaxValue || s.Length > ushort.MaxValue)
             throw new InvalidOperationException($"{format} no admite dimensiones mayores de 65535.");
+    }
+}
+
+/// <summary>Ajuste de la posición en el mundo a la altura del mundo de la versión de destino.</summary>
+public static class WorldHeight
+{
+    /// <summary>
+    /// Posición en el mundo que se guarda, movida en Y si hace falta para que toda la construcción quepa en la
+    /// altura del mundo de la versión de destino (0–255 antes de 1.18; −64–319 desde 1.18). WorldEdit recorta la
+    /// región del portapapeles a esa altura: un árbol copiado a Y = −60 en 1.21 y exportado a 1.12.2 se pegaba
+    /// como una sola capa aplastada. <paramref name="dataVersion"/> 0 = formato legacy (.schematic).
+    /// </summary>
+    public static Core.Model.Int3? Fit(Core.Model.Schematic s, int dataVersion)
+    {
+        if (s.WorldOrigin is not { } wo) return null;
+        bool tall = dataVersion >= 2860; // 1.18
+        int minY = tall ? -64 : 0, maxY = tall ? 319 : 255;
+        int low = wo.Y - s.Origin.Y, high = low + s.Height - 1;
+        int shift = low < minY ? minY - low : high > maxY ? Math.Max(maxY - high, minY - low) : 0;
+        return shift == 0 ? wo : wo with { Y = wo.Y + shift };
     }
 }

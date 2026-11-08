@@ -383,3 +383,50 @@ public class BlockEntityCarrierTests
     public void KeepsBlockEntityOnlyIfTheBlockCanHoldIt(string id, string block, bool expected) =>
         Assert.Equal(expected, BlockEntityCarriers.Fits(id, block));
 }
+
+public class WorldHeightTests
+{
+    [Fact]
+    public void LegacySchematicKeepsWholeBuildInsideWorldHeight()
+    {
+        // Árbol de 42 bloques copiado a Y = −60 en 1.21: WorldEdit 6 recortaba la región a Y ≥ 0 y lo pegaba aplastado.
+        var s = new Schematic(3, 42, 3) { Origin = new Int3(1, 1, 1), WorldOrigin = new Int3(113, -60, -2) };
+        var input = new SchematicStudio.SchematicWriter.WriterInput
+        {
+            Schematic = s, Palette = s.Palette.ToList(), DataVersion = 1343,
+            LegacyPalette = s.Palette.Select(_ => new LegacyBlockReverseMapping.LegacyId(0, 0)).ToList(),
+        };
+        var root = SchematicStudio.SchematicWriter.McEditSchematicWriter.Write(input).Root;
+        int low = root.GetInt("WEOriginY"); // WorldEdit 6: WEOrigin = esquina mínima
+        Assert.InRange(low, 0, 255);
+        Assert.InRange(low + 41, 0, 255);
+        Assert.Equal(112, root.GetInt("WEOriginX")); // esquina mínima = 113 − origen 1
+    }
+}
+
+public class McEditOriginSemanticsTests
+{
+    [Fact]
+    public void WEOriginIsTheMinimumCornerLikeWorldEdit()
+    {
+        // WorldEdit 6/7 (MCEdit): WEOrigin = esquina mínima; WEOffset = esquina mínima − origen.
+        var s = new Schematic(5, 4, 5) { Origin = new Int3(2, 1, 3), WorldOrigin = new Int3(100, 70, -20) };
+        var input = new SchematicStudio.SchematicWriter.WriterInput
+        {
+            Schematic = s, Palette = s.Palette.ToList(), DataVersion = 1343,
+            LegacyPalette = s.Palette.Select(_ => new LegacyBlockReverseMapping.LegacyId(0, 0)).ToList(),
+        };
+        var root = SchematicStudio.SchematicWriter.McEditSchematicWriter.Write(input).Root;
+        Assert.Equal((98, 69, -23), (root.GetInt("WEOriginX"), root.GetInt("WEOriginY"), root.GetInt("WEOriginZ")));
+        Assert.Equal((-2, -1, -3), (root.GetInt("WEOffsetX"), root.GetInt("WEOffsetY"), root.GetInt("WEOffsetZ")));
+
+        // Sin posición en el mundo la esquina va en (0, 0, 0): WorldEdit 6 ignora WEOffset si falta WEOrigin.
+        var s2 = new Schematic(5, 4, 5) { Origin = new Int3(2, 1, 3) };
+        var root2 = SchematicStudio.SchematicWriter.McEditSchematicWriter.Write(new SchematicStudio.SchematicWriter.WriterInput
+        {
+            Schematic = s2, Palette = s2.Palette.ToList(), DataVersion = 1343,
+            LegacyPalette = s2.Palette.Select(_ => new LegacyBlockReverseMapping.LegacyId(0, 0)).ToList(),
+        }).Root;
+        Assert.Equal(0, root2.GetInt("WEOriginY"));
+    }
+}
