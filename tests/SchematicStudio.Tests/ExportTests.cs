@@ -344,3 +344,26 @@ public class ExportFileNameTests
         Assert.Contains("/place template minecraft:casa_1-20-1", ExportFormatInfo.LoadInstructions(ExportFormat.StructureNbt, "casa_1-20-1.nbt"));
     }
 }
+
+public class LegacyOrientationTests
+{
+    [Theory]
+    // Botones y palancas: antes salían siempre con data 0 (pegados al techo) y Minecraft 1.12.2 los rompía al pegarlos.
+    [InlineData("minecraft:oak_button[face=wall,facing=north,powered=false]", 143, 4)]
+    [InlineData("minecraft:oak_button[face=wall,facing=east,powered=false]", 143, 1)]
+    [InlineData("minecraft:stone_button[face=floor,facing=east,powered=false]", 77, 5)]
+    [InlineData("minecraft:lever[face=wall,facing=south,powered=true]", 69, 11)]
+    [InlineData("minecraft:lever[face=ceiling,facing=south,powered=false]", 69, 7)]
+    [InlineData("minecraft:oak_trapdoor[facing=east,half=top,open=true,powered=false,waterlogged=false]", 96, 15)]
+    [InlineData("minecraft:vine[east=true,north=false,south=true,up=false,west=false]", 106, 9)]
+    [InlineData("minecraft:tripwire_hook[attached=false,facing=west,powered=false]", 131, 1)]
+    [InlineData("minecraft:oak_sign[rotation=7,waterlogged=false]", 63, 7)]
+    [InlineData("minecraft:red_glazed_terracotta[facing=east]", 249, 3)]
+    [InlineData("minecraft:snow[layers=3]", 78, 2)]
+    [InlineData("minecraft:wheat[age=7]", 59, 7)]
+    public void ModernStateExportsWithItsOrientation(string modern, int id, int data)
+    {
+        Assert.True(LegacyBlockReverseMapping.TryMap(BlockState.Parse(modern), out var legacy, out _));
+        Assert.Equal((id, data), (legacy.Id, legacy.Data));
+    }
+}

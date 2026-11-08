@@ -85,6 +85,8 @@ public static class LegacyBlockMapping
         return Cache[key] ??= Create(id, data);
     }
 
+    private static string B(int bit) => bit != 0 ? "true" : "false";
+
     private static BlockState Unknown(int id, int data) => new($"schematicstudio:legacy_{id}_{data}");
 
     private static BlockState S(string name, params (string k, string v)[] props) =>
@@ -222,8 +224,53 @@ public static class LegacyBlockMapping
             case 171: return S(Colors[data] + "_carpet");
             case 251: return S(Colors[data] + "_concrete");
             case 252: return S(Colors[data] + "_concrete_powder");
-            case >= 219 and <= 234: return S(Colors[id - 219] + "_shulker_box");
-            case >= 235 and <= 250: return S(Colors[id - 235] + "_glazed_terracotta");
+            case >= 219 and <= 234: return S(Colors[id - 219] + "_shulker_box", ("facing", Front[Math.Min(data & 7, 5)]));
+            case >= 235 and <= 250: return S(Colors[id - 235] + "_glazed_terracotta", ("facing", Horizontal[data & 3]));
+
+            // Bloques que se pegan a una cara (orden de BlockButton / BlockLever de 1.12 y tabla de la conversión de 1.13).
+            case 77:
+            case 143:
+            {
+                var (face, facing) = (data & 7) switch
+                {
+                    0 => ("ceiling", "north"), 1 => ("wall", "east"), 2 => ("wall", "west"),
+                    3 => ("wall", "south"), 4 => ("wall", "north"), _ => ("floor", "north"),
+                };
+                return S(id == 77 ? "stone_button" : "oak_button", ("face", face), ("facing", facing), ("powered", (data & 8) != 0 ? "true" : "false"));
+            }
+            case 69:
+            {
+                var (face, facing) = (data & 7) switch
+                {
+                    0 => ("ceiling", "west"), 1 => ("wall", "east"), 2 => ("wall", "west"), 3 => ("wall", "south"),
+                    4 => ("wall", "north"), 5 => ("floor", "north"), 6 => ("floor", "west"), _ => ("ceiling", "north"),
+                };
+                return S("lever", ("face", face), ("facing", facing), ("powered", (data & 8) != 0 ? "true" : "false"));
+            }
+            case 96:
+            case 167:
+                return S(id == 96 ? "oak_trapdoor" : "iron_trapdoor",
+                    ("facing", (data & 3) switch { 0 => "north", 1 => "south", 2 => "west", _ => "east" }),
+                    ("half", (data & 8) != 0 ? "top" : "bottom"), ("open", (data & 4) != 0 ? "true" : "false"));
+            case 106:
+                return S("vine", ("east", B(data & 8)), ("north", B(data & 4)), ("south", B(data & 1)), ("west", B(data & 2)));
+            case 127: return S("cocoa", ("age", Math.Min((data >> 2) & 3, 2).ToString()), ("facing", Horizontal[data & 3]));
+            case 131:
+                return S("tripwire_hook", ("attached", B(data & 4)), ("facing", Horizontal[data & 3]), ("powered", B(data & 8)));
+            case 63: return S("oak_sign", ("rotation", data.ToString()));
+            case 176: return S("white_banner", ("rotation", data.ToString()));
+            case 144 when (data & 7) is >= 2 and <= 5: return S("skeleton_wall_skull", ("facing", Front[data & 7]));
+            case 78: return S("snow", ("layers", ((data & 7) + 1).ToString()));
+            case 92: return S("cake", ("bites", Math.Min(data, 6).ToString()));
+            case 59: return S("wheat", ("age", (data & 7).ToString()));
+            case 141: return S("carrots", ("age", (data & 7).ToString()));
+            case 142: return S("potatoes", ("age", (data & 7).ToString()));
+            case 207: return S("beetroots", ("age", (data & 3).ToString()));
+            case 115: return S("nether_wart", ("age", (data & 3).ToString()));
+            case 104: return S("pumpkin_stem", ("age", (data & 7).ToString()));
+            case 105: return S("melon_stem", ("age", (data & 7).ToString()));
+            case 60: return S("farmland", ("moisture", (data & 7).ToString()));
+            case 170: return S("hay_block", ("axis", (data >> 2) switch { 1 => "x", 2 => "z", _ => "y" }));
             case 97:
                 return S(data switch
                 {
@@ -232,7 +279,7 @@ public static class LegacyBlockMapping
                 });
             case 98: return S(data switch { 1 => "mossy_stone_bricks", 2 => "cracked_stone_bricks", 3 => "chiseled_stone_bricks", _ => "stone_bricks" });
             case 139: return S(data == 1 ? "mossy_cobblestone_wall" : "cobblestone_wall");
-            case 145: return S((data >> 2) switch { 1 => "chipped_anvil", 2 => "damaged_anvil", _ => "anvil" });
+            case 145: return S((data >> 2) switch { 1 => "chipped_anvil", 2 => "damaged_anvil", _ => "anvil" }, ("facing", Horizontal[data & 3]));
             case 155:
                 return data switch
                 {

@@ -25,6 +25,7 @@ return args[0] switch
     "verifyworld" when args.Length >= 6 => VerifyWorld(args[1..]),
     "dumpchunk" when args.Length >= 4 => DumpChunk(args[1], int.Parse(args[2]), int.Parse(args[3])),
     "dumpnbt" when args.Length >= 2 => DumpNbt(args[1]),
+    "legacyids" when args.Length >= 2 => LegacyIds(args[1]),
     "compare" when args.Length >= 3 => CompareFiles(args[1], args[2]),
     "models" => ModelsReport(args[1..]),
     "legacyplace" when args.Length >= 6 => Legacy112.Place(args[1], int.Parse(args[2]), int.Parse(args[3]), int.Parse(args[4]), args[5]),
@@ -87,6 +88,27 @@ static int CompareFiles(string expectedPath, string actualPath)
 }
 
 // Diagnóstico: estructura de un archivo NBT cualquiera (o de una entrada dentro de un .jar: ruta.jar!interna).
+/// <summary>Histograma id:data de un .schematic legacy tal como lo leería WorldEdit 6.</summary>
+static int LegacyIds(string path)
+{
+    var root = SchematicStudio.Core.Nbt.NbtSerializer.ReadFile(path).Root;
+    var blocks = root.Get<SchematicStudio.Core.Nbt.NbtByteArray>("Blocks").Value;
+    var data = root.Get<SchematicStudio.Core.Nbt.NbtByteArray>("Data").Value;
+    byte[]? add = root.TryGet<SchematicStudio.Core.Nbt.NbtByteArray>("AddBlocks", out var a) ? a.Value : null;
+    var counts = new SortedDictionary<(int, int), int>();
+    for (int i = 0; i < blocks.Length; i++)
+    {
+        int id = blocks[i];
+        if (add is not null) id |= ((i & 1) == 0 ? add[i >> 1] >> 4 : add[i >> 1] & 0x0F) << 8;
+        if (id == 0) continue;
+        var key = (id, (int)data[i]);
+        counts[key] = counts.GetValueOrDefault(key) + 1;
+    }
+    foreach (var ((id, d), n) in counts)
+        Console.WriteLine($"{id,4}:{d,-2} x{n,-5} {SchematicStudio.Core.Legacy.LegacyBlockMapping.Map(id, d)}");
+    return 0;
+}
+
 static int DumpNbt(string spec)
 {
     Stream stream;

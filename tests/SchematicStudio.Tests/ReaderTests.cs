@@ -273,7 +273,7 @@ public class ReaderTests
     [InlineData(251, 8, "minecraft:light_gray_concrete")]
     [InlineData(50, 5, "minecraft:torch")]
     [InlineData(50, 2, "minecraft:wall_torch[facing=west]")]
-    [InlineData(235, 0, "minecraft:white_glazed_terracotta")]
+    [InlineData(235, 0, "minecraft:white_glazed_terracotta[facing=south]")]
     public void LegacyMapping_KnownValues(int id, int data, string expected) =>
         Assert.Equal(expected, LegacyBlockMapping.Map(id, data).ToString());
 

@@ -86,6 +86,16 @@ public static class LegacyBlockReverseMapping
         var (exactTable, byName) = Tables.Value;
         if (exactTable.TryGetValue(state.ToString(), out legacy)) return true;
 
+        // En 1.12 los botones de suelo/techo no tenían dirección y las palancas solo dos ejes: se normaliza.
+        if ((state.Path.EndsWith("_button", StringComparison.Ordinal) || state.Path == "lever") &&
+            state.Properties.GetValueOrDefault("face") is "floor" or "ceiling")
+        {
+            var f = state.Properties.GetValueOrDefault("facing");
+            var normalized = state.Path == "lever" ? (f is "east" or "west" ? "west" : "north") : "north";
+            if (f != normalized)
+                return TryMap(state.With("facing", normalized), out legacy, out exact);
+        }
+
         var path = state.Path;
         // Plantas dobles: la mitad superior no guarda la especie en 1.12 (data 8).
         if (DoublePlants.Contains(path) && state.Properties.GetValueOrDefault("half") == "upper")
