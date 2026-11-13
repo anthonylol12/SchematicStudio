@@ -182,7 +182,7 @@ public static class SectionMeshBuilder
                         {
                             int np = blocks.Get(nx, ny, nz);
                             if (Occludes(np)) continue;
-                            if (model.CullsSameBlock && models[np] is { CullsSameBlock: true } other && other.BlockName == model.BlockName) continue;
+                            if (model.CullsSameBlock && models?[np] is { CullsSameBlock: true } other && other.BlockName == model.BlockName) continue;
                         }
                     }
                     float sh = q.Shade ? Shade[(int)q.Normal] : 1f;
