@@ -45,6 +45,17 @@ public sealed class BlockSchema
         }
         return changed ? new BlockState(state.Name, result) : state;
     }
+
+    /// <summary>
+    /// Completa las propiedades que le faltan al estado con los valores por defecto de esta versión
+    /// (p. ej. «bone_block» → «bone_block[axis=y]»). Las que ya tiene no se tocan.
+    /// </summary>
+    public BlockState WithDefaults(BlockState state)
+    {
+        if (!Defaults.TryGetValue(state.Name, out var defaults) || defaults.Count == 0) return state;
+        var missing = defaults.Where(d => !state.Properties.ContainsKey(d.Key)).ToList();
+        return missing.Count == 0 ? state : new BlockState(state.Name, state.Properties.Concat(missing));
+    }
 }
 
 /// <summary>Genera (y guarda en caché) los informes oficiales de bloques con el Java y las librerías del launcher.</summary>

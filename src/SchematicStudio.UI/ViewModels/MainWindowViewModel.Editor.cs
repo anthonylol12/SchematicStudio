@@ -321,9 +321,15 @@ public sealed partial class MainWindowViewModel
     /// <summary>Nuevo estado con el bloque del pincel, conservando orientación y demás propiedades si tienen sentido.</summary>
     private BlockState MapToBrush(BlockState original, string brush)
     {
-        if (BlockShape.Classify(original.Name) != BlockShape.Classify(brush) || _db is null) return new BlockState(brush);
-        var state = new BlockState(brush, original.Properties.Where(p => _db.HasProperty(brush, p.Key) ?? true));
-        return (LibraryVersion is { } v ? _db.Schema(v)?.Sanitize(state) : null) ?? state;
+        var schema = _db is not null && LibraryVersion is { } v ? _db.Schema(v) : null;
+        var state = BlockShape.Classify(original.Name) != BlockShape.Classify(brush) || _db is null
+            ? new BlockState(brush)
+            : new BlockState(brush, original.Properties.Where(p => _db.HasProperty(brush, p.Key) ?? true));
+        if (schema is null) return state;
+        // Las propiedades que el original no aporta toman el valor por defecto del juego: sin ellas el bloque quedaba
+        // como «bone_block» (sin axis), un estado distinto de «bone_block[axis=y]» en las estadísticas y que al
+        // exportar a 1.12.2 se avisaba como no representable.
+        return schema.WithDefaults(schema.Sanitize(state));
     }
 
     [RelayCommand]

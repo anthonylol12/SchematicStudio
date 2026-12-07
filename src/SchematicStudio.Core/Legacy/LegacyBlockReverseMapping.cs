@@ -108,6 +108,13 @@ public static class LegacyBlockReverseMapping
             exact = state.Properties.GetValueOrDefault("persistent", "true") == "true";
             return true;
         }
+        // Agua y lava: level=0 es la fuente, que en 1.12 es el bloque quieto (9/11) sin pérdida. Los demás niveles
+        // (agua que corre) no se conservan: se aproximan a la fuente.
+        if (path is "water" or "lava" && exactTable.TryGetValue(state.Name, out legacy))
+        {
+            exact = state.Properties.GetValueOrDefault("level", "0") == "0";
+            return true;
+        }
         if (state.Name == "minecraft:redstone_torch")
         {
             legacy = state.Properties.GetValueOrDefault("lit") == "false" ? new LegacyId(75, 5) : new LegacyId(76, 5);
@@ -138,7 +145,11 @@ public static class LegacyBlockReverseMapping
         else
         {
             // Propiedades modernas sin equivalente legacy (waterlogged, shape...) no cuentan como pérdida relevante.
-            exact = state.Properties.Keys.All(k => best.State.Properties.ContainsKey(k) || IgnorableProperty(k));
+            // En las puertas, cada mitad guarda parte del estado (abajo: facing y open; arriba: hinge y powered) y el
+            // juego lo reconstruye con las dos: lo que guarda la otra mitad tampoco se pierde.
+            bool door = LegacyBlockMapping.Doors.ContainsValue(path);
+            exact = state.Properties.Keys.All(k => best.State.Properties.ContainsKey(k) || IgnorableProperty(k) ||
+                                                   door && k is "facing" or "open" or "hinge" or "powered");
         }
         // Se respetan las preferencias de la tabla exacta (agua/lava quietas, hojas persistentes, antorcha estándar...).
         legacy = exactTable.TryGetValue(best.State.ToString(), out var preferred) ? preferred : best.Legacy;

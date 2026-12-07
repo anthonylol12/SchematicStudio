@@ -430,3 +430,52 @@ public class McEditOriginSemanticsTests
         Assert.Equal(0, root2.GetInt("WEOriginY"));
     }
 }
+
+public class LegacyExactnessTests
+{
+    [Theory]
+    // Agua y lava fuente: el bloque quieto de 1.12 las representa sin pérdida.
+    [InlineData("minecraft:water[level=0]", true)]
+    [InlineData("minecraft:lava[level=0]", true)]
+    [InlineData("minecraft:water", true)]
+    // Agua que corre: se aproxima a la fuente.
+    [InlineData("minecraft:water[level=3]", false)]
+    // Puertas: cada mitad guarda parte del estado y la otra mitad, el resto.
+    [InlineData("minecraft:oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]", true)]
+    [InlineData("minecraft:oak_door[facing=east,half=upper,hinge=right,open=false,powered=false]", true)]
+    [InlineData("minecraft:bone_block[axis=y]", true)]
+    public void ExactFlag(string state, bool expected)
+    {
+        Assert.True(LegacyBlockReverseMapping.TryMap(BlockState.Parse(state), out _, out var exact));
+        Assert.Equal(expected, exact);
+    }
+
+    [Fact]
+    public void SourceWaterMapsToStillWater()
+    {
+        Assert.True(LegacyBlockReverseMapping.TryMap(BlockState.Parse("minecraft:water[level=0]"), out var legacy, out _));
+        Assert.Equal((9, 0), (legacy.Id, legacy.Data));
+    }
+}
+
+public class SchemaDefaultsTests
+{
+    private static readonly BlockSchema Schema = new()
+    {
+        VersionId = "test",
+        Properties = new() { ["minecraft:bone_block"] = new() { ["axis"] = ["x", "y", "z"] }, ["minecraft:stone"] = new() },
+        Defaults = new() { ["minecraft:bone_block"] = new() { ["axis"] = "y" }, ["minecraft:stone"] = new() },
+    };
+
+    [Fact]
+    public void WithDefaults_AddsMissingProperties() =>
+        Assert.Equal(BlockState.Parse("minecraft:bone_block[axis=y]"), Schema.WithDefaults(BlockState.Parse("minecraft:bone_block")));
+
+    [Fact]
+    public void WithDefaults_KeepsExistingValues() =>
+        Assert.Equal(BlockState.Parse("minecraft:bone_block[axis=x]"), Schema.WithDefaults(BlockState.Parse("minecraft:bone_block[axis=x]")));
+
+    [Fact]
+    public void WithDefaults_LeavesPropertylessBlocks() =>
+        Assert.Equal(BlockState.Parse("minecraft:stone"), Schema.WithDefaults(BlockState.Parse("minecraft:stone")));
+}

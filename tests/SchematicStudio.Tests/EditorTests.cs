@@ -229,5 +229,7 @@ public class DuplicateHistoryTests
         Assert.StartsWith("Duplicar", seen);
         Assert.StartsWith("Duplicar", session.History[0].Description);
         Assert.Equal("minecraft:gold_block", s.GetBlock(1, 0, 0).Name);
+        // El número de bloques aparece una sola vez y en singular si es uno.
+        Assert.EndsWith("Duplicar ((1, 0, 0)) (1 bloque)".Replace("((1, 0, 0))", $"({new Int3(1, 0, 0)})"), session.History[0].ToString());
     }
 }

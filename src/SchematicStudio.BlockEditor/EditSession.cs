@@ -12,7 +12,8 @@ public sealed class EditOperation(string description, IReadOnlyList<BlockChange>
     public string Description { get; } = description;
     public IReadOnlyList<BlockChange> Changes { get; } = changes;
     public DateTime Time { get; } = time ?? DateTime.Now;
-    public override string ToString() => $"{Time:HH:mm:ss}  {Description} ({Changes.Count:N0} bloques)";
+    // «(1 bloque)» en singular; el número de bloques solo aparece aquí (antes «Pegar 1 bloques (1 bloques)»).
+    public override string ToString() => $"{Time:HH:mm:ss}  {Description} ({Changes.Count:N0} {(Changes.Count == 1 ? "bloque" : "bloques")})";
 }
 
 /// <summary>Bloques copiados (con sus datos de cofre, cartel...), con posiciones relativas a la esquina mínima.</summary>
@@ -148,7 +149,7 @@ public sealed class EditSession(Func<Schematic?> target)
 
     /// <summary>Pega el portapapeles con su esquina mínima en <paramref name="at"/>. Lo que cae fuera se omite.</summary>
     public EditOperation? Paste(BlockClipboard clipboard, Int3 at, out int clipped) =>
-        PasteAs($"Pegar {clipboard.Blocks.Count:N0} bloques", clipboard, at, out clipped);
+        PasteAs("Pegar", clipboard, at, out clipped);
 
     private EditOperation? PasteAs(string description, BlockClipboard clipboard, Int3 at, out int clipped)
     {
@@ -176,7 +177,7 @@ public sealed class EditSession(Func<Schematic?> target)
         var source = positions.Where(p => !s.GetBlock(p.X, p.Y, p.Z).IsEmpty).ToList();
         var min = new Int3(source.Min(p => p.X), source.Min(p => p.Y), source.Min(p => p.Z));
         // El nombre se da al crear la operación: el historial se refresca en cuanto se aplica.
-        return PasteAs($"Duplicar {clip.Blocks.Count:N0} bloques ({offset})", clip, min + offset, out clipped);
+        return PasteAs($"Duplicar ({offset})", clip, min + offset, out clipped);
     }
 
     /// <summary>Escribe los bloques y actualiza las entidades de bloque de las posiciones cambiadas.</summary>
