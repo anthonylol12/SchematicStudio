@@ -94,7 +94,10 @@ public sealed class BlockInfoViewModel
         OffsetCoordinates = $"X {world.X}  ·  Y {world.Y}  ·  Z {world.Z}";
         Properties = state.Properties.Select(p => new KeyValueRow(p.Key, p.Value)).ToList();
         Swatch = new SolidColorBrush(Color.FromRgb((byte)(a.R * 255), (byte)(a.G * 255), (byte)(a.B * 255)));
-        MaterialText = $"#{(byte)(a.R * 255):X2}{(byte)(a.G * 255):X2}{(byte)(a.B * 255):X2} · forma {a.Shape} · {(a.Kind == RenderKind.Transparent ? "translúcido" : "opaco")}";
+        // Aire o structure_void (p. ej. tras borrar el bloque seleccionado): antes se describía como «forma Full · opaco».
+        MaterialText = state.IsEmpty || a.Kind == RenderKind.Invisible
+            ? "Vacío · no se dibuja"
+            : $"#{(byte)(a.R * 255):X2}{(byte)(a.G * 255):X2}{(byte)(a.B * 255):X2} · forma {a.Shape} · {(a.Kind == RenderKind.Transparent ? "translúcido" : "opaco")}";
         BlockEntity = s.GetBlockEntity(pos)?.Id;
     }
 

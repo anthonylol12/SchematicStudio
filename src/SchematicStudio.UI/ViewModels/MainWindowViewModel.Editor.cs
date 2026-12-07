@@ -57,6 +57,9 @@ public sealed partial class MainWindowViewModel
 
     [ObservableProperty] private string _regionHint = "";
 
+    /// <summary>«1 bloque» / «N bloques» para los mensajes del editor (antes «Borrados 1 bloques»).</summary>
+    private static string Blocks(int n) => n == 1 ? "1 bloque" : $"{n:N0} bloques";
+
     public bool CanUndo => ActiveEdit?.CanUndo == true;
     public bool CanRedo => ActiveEdit?.CanRedo == true;
     public bool HasClipboard => _clipboard is not null;
@@ -300,7 +303,7 @@ public sealed partial class MainWindowViewModel
         if (!EnsureEditable() || ActiveEdit is not { } e) return;
         var positions = SelectedPositions();
         if (positions.Count == 0) return;
-        if (e.Delete(positions) is { } op) { StatusText = $"Borrados {op.Changes.Count:N0} bloques (Ctrl+Z para deshacer)."; Log(LogLevel.Info, StatusText); }
+        if (e.Delete(positions) is { } op) { StatusText = $"Borrados {Blocks(op.Changes.Count)} (Ctrl+Z para deshacer)."; Log(LogLevel.Info, StatusText); }
     }
 
     [RelayCommand]
@@ -313,7 +316,7 @@ public sealed partial class MainWindowViewModel
         var brush = Brush.Id;
         if (e.Replace(positions, b => MapToBrush(b, brush), $"Reemplazar por {Brush.DisplayName}") is { } op)
         {
-            StatusText = $"Reemplazados {op.Changes.Count:N0} bloques por {Brush.DisplayName}.";
+            StatusText = $"Reemplazados {Blocks(op.Changes.Count)} por {Brush.DisplayName}.";
             Log(LogLevel.Info, StatusText);
         }
     }
@@ -321,9 +324,15 @@ public sealed partial class MainWindowViewModel
     /// <summary>Nuevo estado con el bloque del pincel, conservando orientación y demás propiedades si tienen sentido.</summary>
     private BlockState MapToBrush(BlockState original, string brush)
     {
-        if (BlockShape.Classify(original.Name) != BlockShape.Classify(brush) || _db is null) return new BlockState(brush);
-        var state = new BlockState(brush, original.Properties.Where(p => _db.HasProperty(brush, p.Key) ?? true));
-        return (LibraryVersion is { } v ? _db.Schema(v)?.Sanitize(state) : null) ?? state;
+        var schema = _db is not null && LibraryVersion is { } v ? _db.Schema(v) : null;
+        var state = BlockShape.Classify(original.Name) != BlockShape.Classify(brush) || _db is null
+            ? new BlockState(brush)
+            : new BlockState(brush, original.Properties.Where(p => _db.HasProperty(brush, p.Key) ?? true));
+        if (schema is null) return state;
+        // Las propiedades que el original no aporta toman el valor por defecto del juego: sin ellas el bloque quedaba
+        // como «bone_block» (sin axis), un estado distinto de «bone_block[axis=y]» en las estadísticas y que al
+        // exportar a 1.12.2 se avisaba como no representable.
+        return schema.WithDefaults(schema.Sanitize(state));
     }
 
     [RelayCommand]
@@ -332,7 +341,7 @@ public sealed partial class MainWindowViewModel
         if (DisplayedSchematic is not { } s) return;
         _clipboard = BlockClipboard.From(s, SelectedPositions());
         OnPropertyChanged(nameof(HasClipboard));
-        StatusText = _clipboard is null ? "No hay bloques seleccionados." : $"Copiados {_clipboard.Blocks.Count:N0} bloques ({_clipboard.Size}).";
+        StatusText = _clipboard is null ? "No hay bloques seleccionados." : $"Copiados {Blocks(_clipboard.Blocks.Count)} ({_clipboard.Size}).";
     }
 
     /// <summary>Pega con la esquina mínima junto a la cara del bloque principal en la que se hizo clic.</summary>
@@ -344,7 +353,7 @@ public sealed partial class MainWindowViewModel
         var at = p + _lastClickNormal;
         if (e.Paste(_clipboard, at, out var clipped) is { } op)
         {
-            StatusText = $"Pegados {op.Changes.Count:N0} bloques en ({at})." + (clipped > 0 ? $" {clipped:N0} quedaban fuera de la construcción y se omitieron." : "");
+            StatusText = $"Pegados {Blocks(op.Changes.Count)} en ({at})." + (clipped > 0 ? $" {clipped:N0} quedaban fuera de la construcción y se omitieron." : "");
             Log(clipped > 0 ? LogLevel.Warning : LogLevel.Info, StatusText);
         }
     }
@@ -366,7 +375,7 @@ public sealed partial class MainWindowViewModel
         };
         if (e.Duplicate(SelectedPositions(), offset, out var clipped) is { } op)
         {
-            StatusText = $"{op.Description}." + (clipped > 0 ? $" {clipped:N0} bloques quedaban fuera y se omitieron." : "");
+            StatusText = $"{op.Description}: {Blocks(op.Changes.Count)}." + (clipped > 0 ? $" {clipped:N0} bloques quedaban fuera y se omitieron." : "");
             Log(clipped > 0 ? LogLevel.Warning : LogLevel.Info, StatusText);
         }
     }
@@ -377,7 +386,7 @@ public sealed partial class MainWindowViewModel
         if (DisplayedSchematic is not { } s || _selection is null || _selection.IsEmpty) return;
         foreach (var p in _selection.Positions) _hiddenPositions.Add(s.IndexOf(p.X, p.Y, p.Z));
         HiddenPositionsChanged?.Invoke(_hiddenPositions.ToList());
-        StatusText = $"{_hiddenPositions.Count:N0} bloques ocultos en el visor (no se modifican). «Mostrar todo» para verlos.";
+        StatusText = $"{Blocks(_hiddenPositions.Count)} ocultos en el visor (no se modifican). «Mostrar todo» para verlos.";
         _selection.Clear();
         PublishSelection();
     }

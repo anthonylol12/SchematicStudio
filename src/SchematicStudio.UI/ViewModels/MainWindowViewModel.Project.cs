@@ -28,6 +28,14 @@ public sealed partial class MainWindowViewModel
 
     public string? ProjectPath => _projectPath;
 
+    /// <summary>
+    /// Carpeta donde se abren los diálogos de guardar: la del proyecto o la del archivo abierto (antes siempre Documentos).
+    /// </summary>
+    public string? DocumentFolder =>
+        new[] { _projectPath, CurrentSchematic?.SourcePath }
+            .Select(p => string.IsNullOrEmpty(p) ? null : Path.GetDirectoryName(p))
+            .FirstOrDefault(d => !string.IsNullOrEmpty(d) && Directory.Exists(d));
+
     public static string RecoveryDirectory => Path.Combine(SettingsService.SettingsDirectory, "recovery");
     private static string LockPath(int pid) => Path.Combine(RecoveryDirectory, $"session_{pid}.lock");
     private static string AutosavePath(int pid) => Path.Combine(RecoveryDirectory, $"autosave_{pid}{ProjectFile.Extension}");

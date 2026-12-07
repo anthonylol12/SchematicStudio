@@ -50,6 +50,12 @@ public partial class MainWindow : Window, IDialogService
         _vm.SelectionDisplayChanged += (blocks, primary, region) => Viewport.SetSelectionDisplay(blocks, primary, region);
         _vm.HiddenPositionsChanged += hidden => Viewport.SetHiddenPositions(hidden);
         _vm.OriginMarkerChanged += origin => Viewport.SetOriginMarker(origin);
+        // El Registro muestra la línea nueva (antes había que bajar a mano para ver, p. ej., el comando de carga).
+        _vm.LogEntries.CollectionChanged += (_, e) =>
+        {
+            if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Add && e.NewItems?[^1] is { } added)
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => LogList.ScrollIntoView(added), Avalonia.Threading.DispatcherPriority.Background);
+        };
         Viewport.BlockClicked += (_, e) => _vm?.OnBlockClicked(e.Block, e.Normal, e.Modifiers);
         Viewport.AddHandler(KeyDownEvent, OnViewportKeyDown, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
         // Los mismos atajos desde cualquier parte de la ventana (pestañas, listas, paneles), salvo al escribir texto.
@@ -334,11 +340,16 @@ public partial class MainWindow : Window, IDialogService
         return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
     }
 
+    /// <summary>Carpeta inicial de los diálogos de guardar: la del proyecto o archivo abierto, si existe.</summary>
+    private static async Task<IStorageFolder?> StartFolderAsync(IStorageProvider provider, MainWindowViewModel? vm) =>
+        vm?.DocumentFolder is { } folder ? await provider.TryGetFolderFromPathAsync(folder) : null;
+
     public async Task<string?> PickSaveFileAsync(string title, string suggestedName)
     {
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = title,
+            SuggestedStartLocation = await StartFolderAsync(StorageProvider, _vm),
             SuggestedFileName = suggestedName,
             DefaultExtension = Path.GetExtension(suggestedName).TrimStart('.'),
             FileTypeChoices = [FileType(Path.GetExtension(suggestedName))],
@@ -594,6 +605,7 @@ public partial class MainWindow : Window, IDialogService
             var file = await dialog.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 Title = "Guardar construcción exportada",
+                SuggestedStartLocation = await StartFolderAsync(dialog.StorageProvider, vm),
                 SuggestedFileName = vm.SuggestedExportName(Format(), target),
                 DefaultExtension = ext.TrimStart('.'),
                 FileTypeChoices = [new FilePickerFileType(SchematicStudio.FormatConverter.ExportFormatInfo.DisplayName(Format())) { Patterns = ["*" + ext] }],
