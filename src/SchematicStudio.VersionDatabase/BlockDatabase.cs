@@ -22,6 +22,7 @@ public sealed class BlockDatabase
     }
 
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, BlockSchema> _schemas = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, object> _generationLocks = new();
 
     /// <summary>Catálogo oficial de la versión si ya está generado (memoria o caché en disco); si no, null.</summary>
     public BlockSchema? Schema(GameVersion version)
@@ -42,11 +43,17 @@ public sealed class BlockDatabase
         error = null;
         if (version.IsLegacy) return null;
         if (Schema(version) is { } cached) return cached;
+        // Una sola generación por versión a la vez; quien espera reutiliza el resultado del primero.
+        var gate = _generationLocks.GetOrAdd(version.Id, _ => new object());
         try
         {
-            var s = BlockReports.Generate(version, ct);
-            _schemas[version.Id] = s;
-            return s;
+            lock (gate)
+            {
+                if (Schema(version) is { } ready) return ready;
+                var s = BlockReports.Generate(version, ct);
+                _schemas[version.Id] = s;
+                return s;
+            }
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or TimeoutException or JsonException
                                        or UnauthorizedAccessException or System.ComponentModel.Win32Exception)

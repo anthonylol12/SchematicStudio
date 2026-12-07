@@ -35,7 +35,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _settings = settings;
         foreach (var path in settings.RecentFiles) RecentFiles.Add(new RecentFileItem(path));
         if (settings.ExplorerFolder is { } folder && Directory.Exists(folder)) SetExplorerFolder(folder);
-        Log(LogLevel.Info, "Schematic Studio 0.7 — Fases 1–7 (importar, ver, convertir, editar, transformar, exportar y proyectos).");
+        Log(LogLevel.Info, $"Schematic Studio {AppVersion} — importar, ver, convertir, editar, transformar, exportar y proyectos.");
     }
 
     public AppSettings Settings => _settings;
@@ -401,14 +401,20 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         if (Dialogs is null) return;
         await Dialogs.ShowMessageAsync("Acerca de Schematic Studio",
-            "Schematic Studio 0.7 (Fases 1–7)\n\n" +
+            $"Schematic Studio {AppVersion}\n\n" +
             "Visualización, análisis, edición, transformación y conversión de construcciones de Minecraft.\n\n" +
-            "Implementado: importación y exportación de .schem (Sponge v2/v3), .schematic, .litematic y .nbt en cualquier versión; " +
+            "Importación y exportación de .schem (Sponge v2/v3), .schematic, .litematic y .nbt en cualquier versión; " +
             "conversión entre versiones con sustitución por el bloque más parecido y reglas propias; editor 3D con deshacer/rehacer; " +
             "biblioteca de bloques; comparador; transformaciones (rotar, reflejar, mover, centrar, ajustar al suelo, recortar, origen); " +
-            "proyectos .ssproj con recuperación automática; validación de archivos; visor con mallado optimizado.\n\n" +
-            "Pendiente: texturas y modelos completos en el visor (ahora se dibujan cajas de color).");
+            "proyectos .ssproj con recuperación automática; validación de archivos; visor 3D con las texturas y modelos del juego.");
     }
+
+    /// <summary>Versión del programa (la del .csproj), sin el sufijo del commit: «0.8.2».</summary>
+    public static string AppVersion { get; } =
+        (System.Reflection.Assembly.GetEntryAssembly() ?? typeof(MainWindowViewModel).Assembly)
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion.Split('+')[0]
+        ?? "?";
     [RelayCommand]
     private async Task ShowFormatsAsync()
     {

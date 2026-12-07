@@ -43,6 +43,18 @@ public sealed partial class MainWindowViewModel
     [ObservableProperty] private int _libraryCategoryIndex;
     [ObservableProperty] private GameVersion? _libraryVersion;
     [ObservableProperty] private LibraryItemViewModel? _brush;
+
+    /// <summary>
+    /// Elemento marcado en la lista de la biblioteca. Es distinto del pincel: al filtrar, la lista deja la selección
+    /// vacía si el elemento ya no aparece, y antes eso borraba el pincel elegido.
+    /// </summary>
+    [ObservableProperty] private LibraryItemViewModel? _librarySelection;
+
+    partial void OnLibrarySelectionChanged(LibraryItemViewModel? value)
+    {
+        if (value is not null) Brush = value;
+    }
+
     [ObservableProperty] private string _regionHint = "";
 
     public bool CanUndo => ActiveEdit?.CanUndo == true;
@@ -63,6 +75,9 @@ public sealed partial class MainWindowViewModel
     {
         OnPropertyChanged(nameof(HasBrush));
         OnPropertyChanged(nameof(BrushText));
+        // Pincel elegido desde el modelo («Usar como pincel»): se marca también en la lista si aparece.
+        if (LibrarySelection?.Id != value?.Id)
+            LibrarySelection = value is null ? null : LibraryItems.FirstOrDefault(i => i.Id == value.Id);
     }
 
     partial void OnLibrarySearchChanged(string value) => FilterLibrary();
@@ -122,6 +137,8 @@ public sealed partial class MainWindowViewModel
         }
         RefreshHistory();
         PublishSelection();
+        // El panel «Propiedades del bloque» mostraba el bloque de antes al reemplazarlo, borrarlo o deshacer.
+        if (SelectedBlock is { } shown && changes.Any(c => c.Position == shown.Position)) OnBlockSelected(shown.Position);
         _ = RefreshStatisticsAfterEditAsync();
     }
 
@@ -405,6 +422,8 @@ public sealed partial class MainWindowViewModel
             if (q.Length > 0 && !item.DisplayName.Contains(q, StringComparison.OrdinalIgnoreCase) && !item.Id.Contains(q, StringComparison.OrdinalIgnoreCase)) continue;
             LibraryItems.Add(item);
         }
+        // Se vuelve a marcar el pincel en la lista si sigue visible (filtrar no lo cambia).
+        LibrarySelection = Brush is { } b ? LibraryItems.FirstOrDefault(i => i.Id == b.Id) : null;
     }
 }
 

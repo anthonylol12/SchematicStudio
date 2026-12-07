@@ -296,6 +296,8 @@ static int OrientSet(string output, int dataVersion)
         Add($"white_wall_banner[facing={f}]", f);
         Add($"lever[face=wall,facing={f},powered=false]", f);
         Add($"lever[face=floor,facing={f},powered=false]");
+        Add($"stone_button[face=wall,facing={f},powered=false]", f);
+        Add($"oak_button[face=wall,facing={f},powered=false]", f);
         Add($"repeater[delay=1,facing={f},locked=false,powered=false]");
         Add($"comparator[facing={f},mode=compare,powered=false]");
         Add($"oak_fence_gate[facing={f},in_wall=false,open=false,powered=false]");

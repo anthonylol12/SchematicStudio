@@ -64,6 +64,16 @@ public static class MinecraftVersions
         new(4435, "1.21.6"),
         new(4438, "1.21.7"),
         new(4440, "1.21.8"),
+        // Leídos de los version.json oficiales de cada versión (sin ellos, un .litematic de 1.21.11 se describía
+        // como «Posterior a 1.21.8 (no registrada todavía)» si la versión no estaba instalada).
+        new(4554, "1.21.9"),
+        new(4556, "1.21.10"),
+        new(4671, "1.21.11"),
+        new(4786, "26.1"),
+        new(4788, "26.1.1"),
+        new(4790, "26.1.2"),
+        new(4903, "26.2"),
+        new(5023, "26.3"),
     ];
 
     public static string Describe(int dataVersion, string? hint = null)

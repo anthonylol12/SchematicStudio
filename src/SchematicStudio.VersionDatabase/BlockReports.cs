@@ -60,14 +60,24 @@ public static class BlockReports
     public static BlockSchema? TryLoadCached(string versionId)
     {
         var path = Path.Combine(CacheDirectory, Sanitize(versionId) + ".json");
-        try
+        // Si el archivo está ocupado un momento (antivirus, otra generación reemplazándolo) se reintenta:
+        // devolver null aquí hacía que se regenerase un catálogo que ya existía.
+        for (int attempt = 0; ; attempt++)
         {
-            if (!File.Exists(path)) return null;
-            var file = JsonSerializer.Deserialize<CacheFile>(File.ReadAllText(path));
-            if (file is null || file.Format != CacheFormat) return null;
-            return new BlockSchema { VersionId = file.VersionId, Properties = file.Properties, Defaults = file.Defaults };
+            try
+            {
+                if (!File.Exists(path)) return null;
+                string text;
+                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (var reader = new StreamReader(stream))
+                    text = reader.ReadToEnd();
+                var file = JsonSerializer.Deserialize<CacheFile>(text);
+                if (file is null || file.Format != CacheFormat) return null;
+                return new BlockSchema { VersionId = file.VersionId, Properties = file.Properties, Defaults = file.Defaults };
+            }
+            catch (IOException) when (attempt < 4) { Thread.Sleep(150); }
+            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { return null; }
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { return null; }
     }
 
     /// <summary>Ejecuta el generador de informes del juego para la versión. Lanza si no es posible.</summary>
@@ -171,9 +181,18 @@ public static class BlockReports
     {
         Directory.CreateDirectory(CacheDirectory);
         var path = Path.Combine(CacheDirectory, Sanitize(schema.VersionId) + ".json");
-        var tmp = path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(new CacheFile(CacheFormat, schema.VersionId, schema.Properties, schema.Defaults)));
-        File.Move(tmp, path, overwrite: true);
+        // Nombre temporal único: dos generaciones a la vez (p. ej. la validación y el informe de exportación)
+        // escribían el mismo «.json.tmp» y una fallaba con «being used by another process».
+        var tmp = $"{path}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            File.WriteAllText(tmp, JsonSerializer.Serialize(new CacheFile(CacheFormat, schema.VersionId, schema.Properties, schema.Defaults)));
+            File.Move(tmp, path, overwrite: true);
+        }
+        finally
+        {
+            try { if (File.Exists(tmp)) File.Delete(tmp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
     }
 
     private static bool AllowedOnWindows(JsonElement rules)

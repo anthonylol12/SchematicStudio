@@ -211,3 +211,23 @@ public class LibraryTests
         Assert.Equal(["minecraft:stone"], lib.Select(b => b.Id));
     }
 }
+
+public class DuplicateHistoryTests
+{
+    [Fact]
+    public void DuplicateIsRecordedAsDuplicateWhenApplied()
+    {
+        // El historial se refresca con el evento Applied: antes recibía «Pegar …» y se renombraba después.
+        var s = new Schematic(6, 2, 2);
+        s.SetBlock(0, 0, 0, BlockState.Parse("minecraft:gold_block"));
+        var session = new EditSession(() => s);
+        string? seen = null;
+        session.Applied += (op, _) => seen = op.Description;
+        var op = session.Duplicate([new Int3(0, 0, 0)], new Int3(1, 0, 0), out var clipped);
+        Assert.NotNull(op);
+        Assert.Equal(0, clipped);
+        Assert.StartsWith("Duplicar", seen);
+        Assert.StartsWith("Duplicar", session.History[0].Description);
+        Assert.Equal("minecraft:gold_block", s.GetBlock(1, 0, 0).Name);
+    }
+}

@@ -29,7 +29,8 @@ public class BlockStateTests
     public void Versions_DescribeKnownAndUnknown()
     {
         Assert.StartsWith("1.12.2", MinecraftVersions.Describe(1343));
-        Assert.Contains("Posterior a 1.21.8", MinecraftVersions.Describe(9999));
+        Assert.Contains("Posterior a 26.3", MinecraftVersions.Describe(9999));
+        Assert.StartsWith("1.21.11", MinecraftVersions.Describe(4671));
         Assert.Equal("legacy", MinecraftVersions.Describe(0, "legacy"));
     }
 }

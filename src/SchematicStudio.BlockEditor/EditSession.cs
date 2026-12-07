@@ -147,7 +147,10 @@ public sealed class EditSession(Func<Schematic?> target)
         Apply("Borrar", positions.Select(p => (p, BlockState.Air)));
 
     /// <summary>Pega el portapapeles con su esquina mínima en <paramref name="at"/>. Lo que cae fuera se omite.</summary>
-    public EditOperation? Paste(BlockClipboard clipboard, Int3 at, out int clipped)
+    public EditOperation? Paste(BlockClipboard clipboard, Int3 at, out int clipped) =>
+        PasteAs($"Pegar {clipboard.Blocks.Count:N0} bloques", clipboard, at, out clipped);
+
+    private EditOperation? PasteAs(string description, BlockClipboard clipboard, Int3 at, out int clipped)
     {
         var s = target();
         clipped = 0;
@@ -159,7 +162,7 @@ public sealed class EditSession(Func<Schematic?> target)
             if (s.Contains(p.X, p.Y, p.Z)) edits.Add((p, state, entity, true));
             else clipped++;
         }
-        return Apply($"Pegar {clipboard.Blocks.Count:N0} bloques", edits);
+        return Apply(description, edits);
     }
 
     /// <summary>Copia los bloques desplazados (duplicar una sección). Lo que cae fuera se omite.</summary>
@@ -172,8 +175,8 @@ public sealed class EditSession(Func<Schematic?> target)
         if (clip is null) return null;
         var source = positions.Where(p => !s.GetBlock(p.X, p.Y, p.Z).IsEmpty).ToList();
         var min = new Int3(source.Min(p => p.X), source.Min(p => p.Y), source.Min(p => p.Z));
-        var op = Paste(clip, min + offset, out clipped);
-        return op is null ? null : Rename(op, $"Duplicar {clip.Blocks.Count:N0} bloques ({offset})");
+        // El nombre se da al crear la operación: el historial se refresca en cuanto se aplica.
+        return PasteAs($"Duplicar {clip.Blocks.Count:N0} bloques ({offset})", clip, min + offset, out clipped);
     }
 
     /// <summary>Escribe los bloques y actualiza las entidades de bloque de las posiciones cambiadas.</summary>
@@ -189,13 +192,5 @@ public sealed class EditSession(Func<Schematic?> target)
         s.BlockEntities.RemoveAll(b => touched.Contains(b.Position));
         foreach (var c in changes)
             if (touched.Contains(c.Position) && c.NewEntity is { } e) s.BlockEntities.Add(e);
-    }
-
-    private EditOperation Rename(EditOperation op, string description)
-    {
-        _undo.Pop();
-        var renamed = new EditOperation(description, op.Changes);
-        _undo.Push(renamed);
-        return renamed;
     }
 }

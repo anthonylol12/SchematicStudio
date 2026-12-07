@@ -13,6 +13,9 @@ public sealed record LogEntry(DateTime Time, LogLevel Level, string Message)
 {
     public string TimeText => Time.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
     public string LevelText => Level switch { LogLevel.Warning => "AVISO", LogLevel.Error => "ERROR", _ => "INFO" };
+
+    /// <summary>Texto que leen los lectores de pantalla y que se copia (antes era «LogEntry { Time = … }»).</summary>
+    public override string ToString() => $"{TimeText} {LevelText}: {Message}";
     public IBrush LevelBrush => Level switch
     {
         LogLevel.Warning => new SolidColorBrush(Color.FromRgb(0xE8, 0xB3, 0x41)),
@@ -84,6 +87,7 @@ public sealed class BlockInfoViewModel
         Name = Formatting.PrettyName(state.Name);
         Id = state.Name;
         FullState = state.ToString();
+        Position = pos;
         Coordinates = $"X {pos.X}  ·  Y {pos.Y}  ·  Z {pos.Z}";
         // Respecto al origen de pegado; en el mundo si se conoce la posición del origen.
         var world = pos - s.Origin + (s.WorldOrigin ?? Int3.Zero);
@@ -94,6 +98,8 @@ public sealed class BlockInfoViewModel
         BlockEntity = s.GetBlockEntity(pos)?.Id;
     }
 
+    /// <summary>Posición del bloque en la construcción (para refrescar el panel si se edita).</summary>
+    public Int3 Position { get; }
     public string Availability { get; }
     public string Texture { get; }
     public string Alternative { get; }

@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 using SchematicStudio.Renderer3D.Camera;
 using SchematicStudio.SchematicReader;
 using SchematicStudio.UI.ViewModels;
@@ -51,6 +52,8 @@ public partial class MainWindow : Window, IDialogService
         _vm.OriginMarkerChanged += origin => Viewport.SetOriginMarker(origin);
         Viewport.BlockClicked += (_, e) => _vm?.OnBlockClicked(e.Block, e.Normal, e.Modifiers);
         Viewport.AddHandler(KeyDownEvent, OnViewportKeyDown, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+        // Los mismos atajos desde cualquier parte de la ventana (pestañas, listas, paneles), salvo al escribir texto.
+        AddHandler(KeyDownEvent, OnWindowKeyDown, Avalonia.Interactivity.RoutingStrategies.Bubble);
         Viewport.SelectionChanged += (_, pos) => _vm?.OnBlockSelected(pos);
         Viewport.HoverChanged += (_, pos) => _vm?.OnBlockHovered(pos);
 
@@ -116,7 +119,18 @@ public partial class MainWindow : Window, IDialogService
         if (_vm.HasConversion && _vm.Mode != DisplayMode.Original) BottomTabs.SelectedItem = ConversionsTab;
     }
 
-    /// <summary>Atajos del editor, solo con el visor enfocado (así no interfieren al escribir en los cuadros de texto).</summary>
+    /// <summary>
+    /// Atajos del editor fuera del visor. Antes solo funcionaban con el visor enfocado: tras hacer clic en una
+    /// pestaña o lista, Ctrl+D, Ctrl+Z, Supr… no hacían nada aunque el menú los anuncia. No se aplican mientras se
+    /// escribe en un cuadro de texto (ahí Ctrl+C, Ctrl+Z o Supr son del propio texto).
+    /// </summary>
+    private void OnWindowKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled || e.Source is Visual v && (v is TextBox || v.FindAncestorOfType<TextBox>() is not null)) return;
+        OnViewportKeyDown(sender, e);
+    }
+
+    /// <summary>Atajos del editor con el visor enfocado.</summary>
     private void OnViewportKeyDown(object? sender, KeyEventArgs e)
     {
         if (_vm is null) return;

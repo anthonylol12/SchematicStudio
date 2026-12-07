@@ -258,7 +258,7 @@
                   <TextBlock Text="Elige un bloque para usarlo como pincel («Reemplazar»)." FontSize="10" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
                 </StackPanel>
                 <TextBlock DockPanel.Dock="Bottom" Text="{Binding BrushText}" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" />
-                <ListBox ItemsSource="{Binding LibraryItems}" SelectedItem="{Binding Brush}" Margin="0,8,0,0" Background="Transparent">
+                <ListBox ItemsSource="{Binding LibraryItems}" SelectedItem="{Binding LibrarySelection}" Margin="0,8,0,0" Background="Transparent">
                   <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:LibraryItemViewModel">
                       <Grid ColumnDefinitions="Auto,*" ToolTip.Tip="{Binding Id}">
