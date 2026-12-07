@@ -414,7 +414,7 @@ public sealed partial class MainWindowViewModel
         if (_db is not null)
         {
             availability = _db.DescribeAvailability(BlockRenames.Normalize(state.Name));
-            texture = _db.Visual(state.Name) is { } v ? $"{v.Texture} · {v.Hex}" : "Sin textura medida";
+            texture = state.IsEmpty ? "—" : _db.Visual(state.Name) is { } v ? $"{v.Texture} · {v.Hex}" : "Sin textura medida";
         }
         if (_conversion is not null && CurrentSchematic is { } original)
         {

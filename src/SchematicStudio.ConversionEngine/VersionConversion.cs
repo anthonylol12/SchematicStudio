@@ -277,13 +277,19 @@ public sealed class VersionConversion
             // Solo las propiedades que el bloque de destino tiene de verdad (según sus blockstates):
             // p. ej. «axis» de la pizarra profunda no pasa a unos ladrillos agrietados.
             var shape = BlockShape.Classify(replacement);
-            props = original.Properties.Where(p => p.Key == "waterlogged"
-                ? shape is not (ShapeClass.FullBlock or ShapeClass.Transparent or ShapeClass.Falling)
-                : _similarity.Database.HasProperty(replacement, p.Key) ?? true);
+            // El catálogo oficial manda si existe: los blockstates de los modelos no mencionan las propiedades que no
+            // cambian el aspecto («persistent» y «distance» de las hojas), y sin él las hojas sustituidas perdían
+            // «persistent=true» y se caían solas en el juego.
+            var official = _schema?.Properties.GetValueOrDefault(replacement);
+            props = original.Properties.Where(p => official is not null ? official.ContainsKey(p.Key)
+                : p.Key == "waterlogged"
+                    ? shape is not (ShapeClass.FullBlock or ShapeClass.Transparent or ShapeClass.Falling)
+                    : _similarity.Database.HasProperty(replacement, p.Key) ?? true);
         }
         if (Target.IsLegacy) props = props.Where(p => !ModernOnlyProperties.Contains(p.Key));
         var state = new BlockState(replacement, props);
-        return _schema?.Sanitize(state) ?? state;
+        // Lo que el original no aporta toma el valor por defecto del juego (mismo criterio que el pincel del editor).
+        return _schema is null ? state : _schema.WithDefaults(_schema.Sanitize(state));
     }
 
     private BlockSchema? _schema;
