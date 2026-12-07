@@ -2,6 +2,25 @@
 
 Aplicación de escritorio para Windows para visualizar, analizar, editar y convertir construcciones de Minecraft.
 
+![Schematic Studio](docs/guia/img/01_ventana_principal.png)
+
+## ⬇️ Descargar
+
+Ve a **[Releases](https://github.com/anthonylol12/SchematicStudio/releases/latest)** y descarga **`SchematicStudio-<versión>-win-x64.zip`**.
+
+1. Descomprime el `.zip`.
+2. Abre **`SchematicStudio.exe`**. No hace falta instalar nada (incluye todo lo necesario).
+3. Si Windows muestra «Windows protegió su PC», pulsa **Más información → Ejecutar de todas formas**. Aparece porque el programa no está firmado con un certificado de pago.
+4. Opcional: clic derecho en **`Instalar.ps1`** → **Ejecutar con PowerShell** para tenerlo en el menú Inicio (sin permisos de administrador).
+
+## 📖 Guía para principiantes
+
+¿Primera vez? La **[guía paso a paso](docs/guia/README.md)** explica todo con capturas: instalar, abrir una construcción, convertirla a otra versión, exportarla, editarla y más.
+
+¿Quieres probar sin tener un archivo? Descarga la **[casa de ejemplo](ejemplos/casa_ejemplo.schem)** (botón «Download raw file») y ábrela con el programa.
+
+> Schematic Studio es un proyecto independiente: no es un producto oficial de Minecraft ni está aprobado por Mojang o Microsoft.
+
 **Estado actual:**
 - **Fase 7 completada:** proyectos `.ssproj` (guardan el trabajo completo, incluida la conversión revisada), recuperación automática tras un cierre inesperado, validación de archivos y visor con mallado optimizado.
 - **Fase 6 completada:** transformaciones (rotar, reflejar, mover respecto al origen, centrar, ajustar al suelo, recortar, origen y posición en el mundo editables) con el origen conservado en todos los formatos; columna «Región» en la tabla de sustituciones.
