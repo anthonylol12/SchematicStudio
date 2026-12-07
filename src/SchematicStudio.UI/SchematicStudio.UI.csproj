@@ -7,7 +7,7 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <Product>Schematic Studio</Product>
-    <Version>0.8.2</Version>
+    <Version>0.8.3</Version>
     <Description>Visor, editor y conversor de construcciones de Minecraft</Description>
   </PropertyGroup>
   <ItemGroup>
